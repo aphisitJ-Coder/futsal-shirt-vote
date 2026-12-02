@@ -17,7 +17,11 @@
 const SHEET_VOTES = 'ผลโหวต';
 const SHEET_SETTINGS = 'ตั้งค่า';
 const SHEET_SUMMARY = 'สรุป';
-const HEADERS = ['เวลา', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'เลขที่', 'แบบที่', 'รหัสแบบ', 'สีที่', 'ชื่อสี', 'รหัสผู้โหวต', 'แก้คำตอบ (ครั้ง)'];
+// คอลัมน์: A เวลา | B ชื่อ | C ชั้น/ห้อง | D แบบที่ | E รหัสแบบ | F สีที่ | G ชื่อสี | H รหัสผู้โหวต | I แก้คำตอบ
+const HEADERS = ['เวลา', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'แบบที่', 'รหัสแบบ', 'สีที่', 'ชื่อสี', 'รหัสผู้โหวต', 'แก้คำตอบ (ครั้ง)'];
+const NCOL = HEADERS.length;
+const COL_KEY = 8;   // H
+const COL_EDITS = 9; // I
 
 /** เมนูในชีต */
 function onOpen() {
@@ -44,11 +48,11 @@ function ensureSheets_() {
   if (!votes) {
     votes = ss.insertSheet(SHEET_VOTES);
     // ตั้งเป็นข้อความ กัน "4/2" กลายเป็นวันที่
-    votes.getRange('B:D').setNumberFormat('@');
-    votes.getRange('F:F').setNumberFormat('@');
-    votes.getRange('H:I').setNumberFormat('@');
+    votes.getRange('B:C').setNumberFormat('@');
+    votes.getRange('E:E').setNumberFormat('@');
+    votes.getRange('G:H').setNumberFormat('@');
     votes.getRange('A:A').setNumberFormat('dd/MM/yyyy HH:mm:ss');
-    votes.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold').setBackground('#e3f6ec');
+    votes.getRange(1, 1, 1, NCOL).setValues([HEADERS]).setFontWeight('bold').setBackground('#e3f6ec');
     votes.setFrozenRows(1);
     votes.setColumnWidth(2, 200);
   }
@@ -76,13 +80,13 @@ function ensureSheets_() {
   let summary = ss.getSheetByName(SHEET_SUMMARY);
   if (!summary) {
     summary = ss.insertSheet(SHEET_SUMMARY);
-    const src = "'" + SHEET_VOTES + "'!A1:J";
+    const src = "'" + SHEET_VOTES + "'!A1:I";
     summary.getRange('A1').setFormula(
-      '=QUERY(' + src + ",\"select E, F, count(F) where F <> '' group by E, F order by count(F) desc " +
-      "label E 'แบบที่', F 'รหัสแบบ', count(F) 'คะแนนรวม'\",1)");
+      '=QUERY(' + src + ",\"select D, E, count(E) where E <> '' group by D, E order by count(E) desc " +
+      "label D 'แบบที่', E 'รหัสแบบ', count(E) 'คะแนนรวม'\",1)");
     summary.getRange('E1').setFormula(
-      '=QUERY(' + src + ",\"select E, F, G, H, count(F) where F <> '' group by E, F, G, H order by count(F) desc " +
-      "label E 'แบบที่', F 'รหัสแบบ', G 'สีที่', H 'ชื่อสี', count(F) 'คะแนน'\",1)");
+      '=QUERY(' + src + ",\"select D, E, F, G, count(E) where E <> '' group by D, E, F, G order by count(E) desc " +
+      "label D 'แบบที่', E 'รหัสแบบ', F 'สีที่', G 'ชื่อสี', count(E) 'คะแนน'\",1)");
     summary.getRange('A1:I1').setFontWeight('bold');
   }
 
@@ -109,6 +113,13 @@ function normRoom_(room) {
   return digits || s.replace(/\s+/g, '');
 }
 
+// ชื่อ: ตัดคำนำหน้าและช่องว่างออก ให้ "นายสมชาย  ใจดี" กับ "สมชาย ใจดี" นับเป็นคนเดียวกัน
+function normName_(name) {
+  return String(name || '').toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/^(เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.|นางสาว|น\.ส\.|นาย|นาง)/, '');
+}
+
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -129,31 +140,30 @@ function doPost(e) {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const name = clean_(d.name, 80);
     const room = clean_(d.room, 20);
-    const number = String(d.number == null ? '' : d.number).replace(/[^0-9]/g, '').slice(0, 4);
     const designNo = parseInt(d.designNo, 10);
     const code = clean_(d.code, 20).replace(/[^A-Za-z0-9\-]/g, '');
     const colorNo = parseInt(d.colorNo, 10);
     const colorName = clean_(d.colorName, 40);
-    if (name.length < 2 || !room || !number || !(designNo >= 1 && designNo <= 500) || !code || !(colorNo >= 1 && colorNo <= 10)) {
+    if (name.length < 2 || !room || !(designNo >= 1 && designNo <= 500) || !code || !(colorNo >= 1 && colorNo <= 10)) {
       return json_({ ok: false, error: 'invalid' });
     }
 
-    // คนเดิม (ชั้น/ห้อง + เลขที่ เดิม) ส่งซ้ำ = แก้แถวเดิม ไม่นับเพิ่ม
-    const key = normRoom_(room) + '#' + (number.replace(/^0+/, '') || '0');
+    // คนเดิม (ชั้น/ห้อง + ชื่อ เดิม) ส่งซ้ำ = แก้แถวเดิม ไม่นับเพิ่ม
+    const key = normRoom_(room) + '#' + normName_(name);
     const votes = sh.votes;
     const last = votes.getLastRow();
     let row = -1;
     if (last > 1) {
-      const keys = votes.getRange(2, 9, last - 1, 1).getDisplayValues();
+      const keys = votes.getRange(2, COL_KEY, last - 1, 1).getDisplayValues();
       for (let i = 0; i < keys.length; i++) {
         if (keys[i][0] === key) { row = i + 2; break; }
       }
     }
     if (row > 0) {
-      const edits = Number(votes.getRange(row, 10).getValue()) || 0;
-      votes.getRange(row, 1, 1, 10).setValues([[new Date(), name, room, number, designNo, code, colorNo, colorName, key, edits + 1]]);
+      const edits = Number(votes.getRange(row, COL_EDITS).getValue()) || 0;
+      votes.getRange(row, 1, 1, NCOL).setValues([[new Date(), name, room, designNo, code, colorNo, colorName, key, edits + 1]]);
     } else {
-      votes.appendRow([new Date(), name, room, number, designNo, code, colorNo, colorName, key, 0]);
+      votes.appendRow([new Date(), name, room, designNo, code, colorNo, colorName, key, 0]);
     }
     return json_({ ok: true, updated: row > 0 });
   } catch (err) {
@@ -175,16 +185,16 @@ function doGet(e) {
   if (!isAdmin && !st.public) return json_({ ok: false, error: p.key ? 'bad_key' : 'need_key' });
 
   const last = sh.votes.getLastRow();
-  const rows = last > 1 ? sh.votes.getRange(2, 1, last - 1, 10).getValues() : [];
+  const rows = last > 1 ? sh.votes.getRange(2, 1, last - 1, NCOL).getValues() : [];
   const map = {};
   let total = 0;
   rows.forEach(function (r) {
-    const code = String(r[5] || '');
+    const code = String(r[4] || '');
     if (!code) return;
     total++;
-    const m = map[code] || (map[code] = { code: code, designNo: Number(r[4]), votes: 0, colors: {} });
+    const m = map[code] || (map[code] = { code: code, designNo: Number(r[3]), votes: 0, colors: {} });
     m.votes++;
-    const n = Number(r[6]);
+    const n = Number(r[5]);
     m.colors[n] = (m.colors[n] || 0) + 1;
   });
   const designs = Object.keys(map).map(function (k) {
@@ -198,11 +208,11 @@ function doGet(e) {
 
   const out = { ok: true, open: st.open, total: total, designs: designs, admin: isAdmin };
   if (isAdmin) {
-    out.voters = rows.filter(function (r) { return r[5]; }).map(function (r) {
+    out.voters = rows.filter(function (r) { return r[4]; }).map(function (r) {
       return {
         time: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
-        name: String(r[1]), room: String(r[2]), number: String(r[3]),
-        designNo: Number(r[4]), code: String(r[5]), colorNo: Number(r[6]), colorName: String(r[7]),
+        name: String(r[1]), room: String(r[2]),
+        designNo: Number(r[3]), code: String(r[4]), colorNo: Number(r[5]), colorName: String(r[6]),
       };
     });
   }

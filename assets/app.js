@@ -225,14 +225,11 @@
     if (!info) return;
     const name = form.name.value.trim().replace(/\s+/g, ' ');
     const room = form.room.value.trim();
-    const number = form.number.value.trim().replace(/[^0-9]/g, '');
-    form.number.value = number;
     if (name.length < 2) { showMsg('กรุณากรอกชื่อ-นามสกุล'); form.name.focus(); return; }
     if (!room) { showMsg('กรุณากรอกชั้น/ห้อง'); form.room.focus(); return; }
-    if (!number) { showMsg('กรุณากรอกเลขที่ (ตัวเลข)'); form.number.focus(); return; }
 
     const payload = {
-      name, room, number,
+      name, room,
       designNo: info.d.no, code: info.d.code,
       colorNo: info.c.n, colorName: info.c.name,
     };
@@ -250,7 +247,7 @@
       form.hidden = true;
       $('#v-done').hidden = false;
       $('#v-done-text').textContent =
-        `${name} (${room} เลขที่ ${number}) ${r.updated ? 'เปลี่ยนโหวตเป็น' : 'โหวต'} แบบที่ ${info.d.no} · ${info.d.code} สีที่ ${info.c.n} (${info.c.name})`;
+        `${name} (${room}) ${r.updated ? 'เปลี่ยนโหวตเป็น' : 'โหวต'} แบบที่ ${info.d.no} · ${info.d.code} สีที่ ${info.c.n} (${info.c.name})`;
       // ล้างฟอร์มและตัวเลือก ให้คนถัดไปที่ใช้เครื่องเดียวกันเริ่มใหม่
       form.reset();
       state.selection = null;
@@ -274,7 +271,7 @@
     const c = d.colors[last.colorNo - 1];
     if (!c) return;
     if (DEMO) return; // โหมดทดลองมีแบนเนอร์อยู่แล้ว
-    banner(`โหวตล่าสุดจากเครื่องนี้: <b>แบบที่ ${d.no} · ${esc(d.code)}</b> สีที่ ${c.n} — ถ้าใช้เครื่องร่วมกับเพื่อน ให้กรอกชื่อ ห้อง เลขที่ของตัวเองทุกครั้ง`, 'ok');
+    banner(`โหวตล่าสุดจากเครื่องนี้: <b>แบบที่ ${d.no} · ${esc(d.code)}</b> สีที่ ${c.n} — ถ้าใช้เครื่องร่วมกับเพื่อน ให้กรอกชื่อและห้องของตัวเองทุกครั้ง`, 'ok');
   }
 
   // ---------- เช็กว่าเปิดรับโหวตอยู่ไหม ----------

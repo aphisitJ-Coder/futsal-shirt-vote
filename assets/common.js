@@ -33,8 +33,14 @@
     const digits = s.replace(/[^0-9/]/g, '');
     return digits || s.replace(/\s+/g, '');
   }
-  function voterKey(room, number) {
-    return normRoom(room) + '#' + String(number || '').trim().replace(/^0+/, '');
+  // ชื่อ: ตัดคำนำหน้าและช่องว่างออก ให้ "นายสมชาย  ใจดี" กับ "สมชาย ใจดี" นับเป็นคนเดียวกัน
+  function normName(name) {
+    return String(name || '').toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/^(เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.|นางสาว|น\.ส\.|นาย|นาง)/, '');
+  }
+  function voterKey(room, name) {
+    return normRoom(room) + '#' + normName(name);
   }
 
   // ---------- โหมดทดลอง: เก็บในเครื่อง ----------
@@ -75,7 +81,7 @@
     if (NOT_CONFIGURED) return { ok: false, error: 'not_configured' };
     if (DEMO) {
       const rows = demoLoad();
-      const key = voterKey(payload.room, payload.number);
+      const key = voterKey(payload.room, payload.name);
       const row = Object.assign({}, payload, { key, time: new Date().toISOString() });
       const i = rows.findIndex(r => r.key === key);
       if (i >= 0) rows[i] = row; else rows.push(row);
@@ -94,7 +100,7 @@
       const rows = demoLoad();
       const t = tally(rows);
       t.ok = true; t.demo = true; t.admin = true;
-      t.voters = rows.map(r => ({ time: r.time, name: r.name, room: r.room, number: r.number, designNo: r.designNo, code: r.code, colorNo: r.colorNo, colorName: r.colorName }));
+      t.voters = rows.map(r => ({ time: r.time, name: r.name, room: r.room, designNo: r.designNo, code: r.code, colorNo: r.colorNo, colorName: r.colorName }));
       return t;
     }
     return getJSON({ action: 'results', key: key || '' });

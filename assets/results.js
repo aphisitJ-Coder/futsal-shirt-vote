@@ -59,12 +59,12 @@
     $('#votersBox').hidden = !voters;
     if (voters) {
       const sorted = voters.slice().sort((a, b) =>
-        String(a.room).localeCompare(String(b.room), 'th', { numeric: true }) || (parseInt(a.number, 10) - parseInt(b.number, 10)));
+        String(a.room).localeCompare(String(b.room), 'th', { numeric: true }) || String(a.name).localeCompare(String(b.name), 'th'));
       $('#v-count').textContent = `(${sorted.length} คน)`;
       $('#voters').innerHTML = sorted.map(v => {
         const info = byCode[v.code];
         const pick = info ? `แบบ ${info.no} (${esc(info.code)}) สี ${esc(v.colorNo)}` : esc(v.code);
-        return `<tr><td>${esc(v.room)}</td><td>${esc(v.number)}</td><td>${esc(v.name)}</td><td>${pick}</td><td>${esc(fmtTime(v.time))}</td></tr>`;
+        return `<tr><td>${esc(v.room)}</td><td>${esc(v.name)}</td><td>${pick}</td><td>${esc(fmtTime(v.time))}</td></tr>`;
       }).join('');
     }
     $('#out').hidden = false;
