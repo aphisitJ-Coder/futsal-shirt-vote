@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ผลโหวตเสื้อทีม</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f1b2d">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/results.css">
+</head>
+<body>
+  <header class="hero hero-sm">
+    <div class="wrap">
+      <p class="eyebrow">ผลโหวต</p>
+      <h1 id="title">ผลโหวตเสื้อทีม</h1>
+      <p class="sub" id="meta">กำลังโหลด…</p>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main class="wrap">
+    <form id="keyForm" class="keybox" hidden>
+      <label class="field">
+        <span>รหัสดูผลโหวต (ครูดูได้ในแท็บ "ตั้งค่า" ของ Google Sheet)</span>
+        <input id="key" name="key" type="password" autocomplete="off" inputmode="numeric" placeholder="กรอกรหัส">
+      </label>
+      <button class="btn primary" type="submit">ดูผล</button>
+      <p id="keyMsg" class="msg err" hidden></p>
+    </form>
+
+    <section id="out" hidden>
+      <div class="stats">
+        <div class="stat"><span>ผู้โหวตทั้งหมด</span><b id="s-total">0</b></div>
+        <div class="stat"><span>แบบที่มีคนเลือก</span><b id="s-designs">0</b></div>
+        <div class="stat stat-lead"><span>นำอยู่</span><b id="s-lead">–</b></div>
+      </div>
+
+      <div class="r-tools">
+        <label class="check"><input type="checkbox" id="auto" checked> อัปเดตอัตโนมัติทุก 30 วินาที</label>
+        <button class="btn ghost" id="refresh" type="button">รีเฟรช</button>
+      </div>
+
+      <h2 class="r-h">อันดับแบบเสื้อ</h2>
+      <ol id="rank" class="rank"></ol>
+      <p id="noVotes" class="empty" hidden>ยังไม่มีใครโหวต</p>
+
+      <div id="votersBox" hidden>
+        <h2 class="r-h">รายชื่อผู้โหวต <small id="v-count"></small></h2>
+        <div class="table-wrap">
+          <table class="voters">
+            <thead><tr><th>ชั้น/ห้อง</th><th>เลขที่</th><th>ชื่อ-นามสกุล</th><th>เลือก</th><th>เวลา</th></tr></thead>
+            <tbody id="voters"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <p class="foot"><a href="./">← กลับไปหน้าโหวต</a></p>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="data/designs.js"></script>
+  <script src="assets/common.js"></script>
+  <script src="assets/results.js"></script>
+</body>
+</html>
