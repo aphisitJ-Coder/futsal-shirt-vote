@@ -1,91 +1,86 @@
-// ใช้ร่วมกันระหว่างหน้าโหวต (index.html) และหน้าผลโหวต (results.html)
+// เชื่อมกับ Apps Script (หรือโหมดทดลองในเครื่อง)
 (function () {
   const CFG = window.CONFIG || {};
-  const DESIGNS = window.DESIGNS || [];
-  const byCode = {};
-  DESIGNS.forEach(d => { byCode[d.code] = d; });
-
   const API = (CFG.API_URL || '').trim();
-  // โหมดทดลองใช้ได้เฉพาะตอนเปิดในเครื่องตัวเอง ถ้าขึ้นเว็บจริงแล้วลืมใส่ API_URL จะไม่ยอมให้ส่ง (กันคะแนนหาย)
+  // โหมดทดลองใช้ได้เฉพาะตอนเปิดในเครื่องตัวเอง (หรือใส่ ?demo ต่อท้ายลิงก์ในเครื่อง)
+  // ถ้าขึ้นเว็บจริงแล้วลืมใส่ API_URL จะไม่ยอมให้ส่ง (กันสลิปหาย)
   const LOCAL = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
-  const DEMO = !API && LOCAL;
+  const DEMO = LOCAL && (!API || new URLSearchParams(location.search).has('demo'));
   const NOT_CONFIGURED = !API && !LOCAL;
-  const LS_DEMO = 'shirtVote.demoVotes';
+  const LS_DEMO = 'shirtPay.demo';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-
-  function chipBg(hex) {
-    return hex.length > 1
-      ? `linear-gradient(135deg, ${hex[0]} 0 50%, ${hex[1]} 50% 100%)`
-      : hex[0];
+  function baht(n) {
+    return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
   }
 
-  const img = {
-    thumb: code => `img/thumb/${code}.jpg`,
-    catalog: code => `img/catalog/${code}.jpg`,
-    color: (code, n) => `img/color/${code}-${n}.jpg`,
-  };
-
-  // ห้อง: ไม่สนตัวเล็กใหญ่ ช่องว่าง จุด และ "ม." นำหน้า เช่น "PCP 3" = "pcp3", "ม. 4/2" = "4/2"
-  function normRoom(room) {
-    return String(room || '').toLowerCase().replace(/\s+/g, '').replace(/^ม\.?/, '').replace(/\./g, '');
-  }
-  // ชื่อ: ตัดคำนำหน้าและช่องว่างออก ให้ "นายสมชาย  ใจดี" กับ "สมชาย ใจดี" นับเป็นคนเดียวกัน
-  function normName(name) {
-    return String(name || '').toLowerCase()
-      .replace(/\s+/g, '')
-      .replace(/^(เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.|นางสาว|น\.ส\.|นาย|นาง)/, '');
-  }
-  function voterKey(room, name) {
-    return normRoom(room) + '#' + normName(name);
-  }
-
-  // ---------- โหมดทดลอง: เก็บในเครื่อง ----------
+  // ---------- โหมดทดลอง (ข้อมูลสมมติ ไม่ใช่รายชื่อจริง) ----------
+  const DEMO_PRICE = 380;
+  const DEMO_ROWS = [
+    { name: 'สมชาย ตัวอย่าง', room: 'PCP3', nick: 'ชาย', screen: 'SOMCHAI T.', number: '10', shirt: 'L', pants: 'L', qty: 1 },
+    { name: 'สมหญิง ทดลอง', room: 'LMB2', nick: 'หญิง', screen: 'SOMYING', number: '7', shirt: 'M', pants: 'M', qty: 1 },
+    { name: 'มานะ ใจดี', room: 'Deck4', nick: 'มานะ', screen: 'MANA J.', number: '11', shirt: 'L', pants: 'L', qty: 1, note: 'ตัวที่ 2 อยู่แถวล่าง' },
+    { name: 'ปิติ รักเรียน', room: 'Engine 2', nick: 'ปิติ', screen: 'PITI R.', number: '22', shirt: 'XL', pants: 'XL', qty: 2 },
+    { name: 'มานะ ใจดี', room: 'Deck4', nick: 'มานะ', screen: 'MANA J.', number: '11', shirt: 'XL', pants: 'XL', qty: 1 },
+    { name: 'ชูใจ ใฝ่ดี', room: 'CS1', nick: 'ใจ', screen: 'CHUJAI', number: '15', shirt: 'S', pants: 'M', qty: 1 },
+  ];
+  const demoKey = r => r.room.toLowerCase().replace(/\s+/g, '') + '#' + r.name.replace(/\s+/g, '');
+  const DEMO_SEED = [
+    { key: 'engine2#ปิติรักเรียน', status: 'ยืนยันแล้ว', paid: 760, time: '2026-12-01T09:00:00Z' },
+    { key: 'lmb2#สมหญิงทดลอง', status: 'ไม่ถูกต้อง', paid: 300, note: 'ยอดไม่ตรง ต้องโอน 380 บาท', time: '2026-12-01T10:00:00Z' },
+  ];
   function demoLoad() {
-    try { return JSON.parse(localStorage.getItem(LS_DEMO) || '[]'); } catch (e) { return []; }
+    try { return JSON.parse(localStorage.getItem(LS_DEMO)) || DEMO_SEED.slice(); } catch (e) { return DEMO_SEED.slice(); }
   }
-  function demoSave(rows) { localStorage.setItem(LS_DEMO, JSON.stringify(rows)); }
-
-  function tally(rows) {
-    const map = {};
-    rows.forEach(r => {
-      const m = map[r.code] || (map[r.code] = { code: r.code, designNo: r.designNo, votes: 0, colors: {} });
-      m.votes++;
-      m.colors[r.colorNo] = (m.colors[r.colorNo] || 0) + 1;
+  function demoPeople() {
+    const map = {}, list = [];
+    DEMO_ROWS.forEach((r, i) => {
+      const id = demoKey(r);
+      let p = map[id];
+      if (!p) { p = map[id] = { id, name: r.name, room: r.room, qty: 0, items: [] }; list.push(p); }
+      p.qty += r.qty;
+      p.items.push({ no: String(i + 1), nick: r.nick, screen: r.screen, number: r.number, shirt: r.shirt, pants: r.pants, qty: r.qty, note: r.note || '' });
     });
-    const designs = Object.values(map).map(m => ({
-      code: m.code, designNo: m.designNo, votes: m.votes,
-      colors: Object.keys(m.colors).map(n => ({ n: +n, votes: m.colors[n] })).sort((a, b) => b.votes - a.votes || a.n - b.n),
-    })).sort((a, b) => b.votes - a.votes || a.designNo - b.designNo);
-    return { total: rows.length, designs };
+    const pays = demoLoad();
+    list.forEach(p => {
+      p.amount = p.qty * DEMO_PRICE;
+      const mine = pays.filter(x => x.key === p.id);
+      const paid = mine.filter(x => x.status === 'ยืนยันแล้ว').reduce((s, x) => s + x.paid, 0);
+      const wait = mine.some(x => x.status === 'รอตรวจ');
+      const bad = mine.filter(x => x.status === 'ไม่ถูกต้อง');
+      p.paid = paid;
+      p.remaining = Math.max(0, p.amount - paid);
+      p.status = paid > 0 && paid >= p.amount ? 'ok' : wait ? 'wait' : paid > 0 ? 'partial' : bad.length ? 'bad' : 'none';
+      p.note = p.status === 'bad' ? bad[bad.length - 1].note || '' : '';
+      p.lastAt = mine.length ? mine[mine.length - 1].time : '';
+    });
+    return list;
   }
 
   // ---------- เรียก Apps Script ----------
-  async function getJSON(params) {
-    const url = API + (API.includes('?') ? '&' : '?') + new URLSearchParams(params).toString();
-    const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+  async function orders() {
+    if (NOT_CONFIGURED) return { ok: false, error: 'not_configured' };
+    if (DEMO) {
+      return { ok: true, demo: true, open: true, price: DEMO_PRICE, payInfo: '', people: demoPeople() };
+    }
+    const res = await fetch(API + (API.includes('?') ? '&' : '?') + 'action=orders&t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
   }
 
-  async function status() {
-    if (NOT_CONFIGURED) return { ok: false, open: false, error: 'not_configured' };
-    if (DEMO) return { ok: true, open: true, demo: true };
-    return getJSON({ action: 'status' });
-  }
-
-  async function vote(payload) {
+  async function pay(payload) {
     if (NOT_CONFIGURED) return { ok: false, error: 'not_configured' };
     if (DEMO) {
+      await new Promise(r => setTimeout(r, 600));
+      const p = demoPeople().find(x => x.id === payload.id);
+      if (!p) return { ok: false, error: 'not_found' };
+      if (p.status === 'ok') return { ok: false, error: 'already_ok' };
       const rows = demoLoad();
-      const key = voterKey(payload.room, payload.name);
-      const row = Object.assign({}, payload, { key, time: new Date().toISOString() });
-      const i = rows.findIndex(r => r.key === key);
-      if (i >= 0) rows[i] = row; else rows.push(row);
-      demoSave(rows);
-      return { ok: true, updated: i >= 0, demo: true };
+      rows.push({ key: payload.id, status: 'รอตรวจ', paid: Number(payload.amount), time: new Date().toISOString(), slipKB: Math.round(payload.slip.length * 0.75 / 1024) });
+      localStorage.setItem(LS_DEMO, JSON.stringify(rows));
+      return { ok: true, demo: true };
     }
     // ส่งเป็น text/plain เพื่อไม่ให้เกิด CORS preflight (Apps Script ไม่รองรับ)
     const res = await fetch(API, { method: 'POST', body: JSON.stringify(payload) });
@@ -93,17 +88,5 @@
     return res.json();
   }
 
-  async function results(key) {
-    if (NOT_CONFIGURED) return { ok: false, error: 'ยังไม่ได้เชื่อมระบบ (ตั้งค่า API_URL ใน config.js)' };
-    if (DEMO) {
-      const rows = demoLoad();
-      const t = tally(rows);
-      t.ok = true; t.demo = true; t.admin = true;
-      t.voters = rows.map(r => ({ time: r.time, name: r.name, room: r.room, designNo: r.designNo, code: r.code, colorNo: r.colorNo, colorName: r.colorName }));
-      return t;
-    }
-    return getJSON({ action: 'results', key: key || '' });
-  }
-
-  window.SV = { CFG, DESIGNS, byCode, DEMO, NOT_CONFIGURED, esc, chipBg, img, voterKey, status, vote, results, demoLoad, demoSave };
+  window.SV = { CFG, DEMO, NOT_CONFIGURED, esc, baht, orders, pay };
 })();

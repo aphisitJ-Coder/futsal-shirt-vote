@@ -1,293 +1,354 @@
 (function () {
-  const { CFG, DESIGNS, byCode, DEMO, NOT_CONFIGURED, esc, chipBg, img } = window.SV;
-  const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
-  const LS_LAST = 'shirtVote.last';
-  const STYLE_TH = { sport: 'เสื้อกีฬา', polo: 'โปโล' };
+  const { CFG, DEMO, NOT_CONFIGURED, esc, baht } = window.SV;
+  const $ = s => document.querySelector(s);
 
-  const state = {
-    filter: 'all',
-    q: '',
-    list: DESIGNS.slice(),
-    open: null,        // แบบที่เปิดดูอยู่
-    pick: null,        // สีที่เลือกในหน้าแบบ
-    selection: null,   // { code, colorNo }
-    votingOpen: true,
+  const STATUS = {
+    none: { label: 'ยังไม่แจ้งโอน', cls: 'st-none' },
+    bad: { label: 'สลิปไม่ถูกต้อง', cls: 'st-bad' },
+    partial: { label: 'จ่ายแล้วบางส่วน', cls: 'st-partial' },
+    wait: { label: 'รอครูตรวจ', cls: 'st-wait' },
+    ok: { label: 'จ่ายครบ', cls: 'st-ok' },
+  };
+  const GROUP = { none: 'todo', bad: 'todo', partial: 'todo', wait: 'wait', ok: 'ok' };
+  const ERR = {
+    closed: 'ปิดรับแจ้งโอนแล้ว ติดต่อครูผู้ดูแล',
+    not_found: 'ไม่พบชื่อนี้ในใบสั่งแล้ว ลองรีเฟรชหน้าเว็บ',
+    already_ok: 'รายการนี้จ่ายครบแล้ว ไม่ต้องส่งอีก',
+    bad_amount: 'ยอดเงินไม่ถูกต้อง',
+    bad_time: 'วันเวลาที่โอนไม่ถูกต้อง',
+    no_slip: 'อ่านรูปสลิปไม่ได้ ลองเลือกรูปใหม่',
+    slip_too_big: 'รูปสลิปใหญ่เกินไป ลองแคปหน้าจอสลิปแล้วส่งใหม่',
+    busy: 'ระบบไม่ว่าง ลองใหม่อีกครั้ง',
+    not_configured: 'ยังไม่ได้เชื่อมระบบ แจ้งครูผู้ดูแล',
   };
 
-  // ---------- ข้อความหัวเว็บ ----------
-  if (CFG.TITLE) { document.title = CFG.TITLE; $('#title').textContent = CFG.TITLE; }
-  $('#subtitle').textContent = CFG.SUBTITLE || '';
+  const state = { people: [], price: 0, open: true, filter: 'all', q: '', cur: null, slip: null, loadedAt: 0 };
+
+  // ---------- หัวเว็บ ----------
+  if (CFG.TITLE) { $('#title').textContent = CFG.TITLE; document.title = CFG.TITLE; }
+  $('#subtitle').textContent = CFG.SUBTITLE || 'ค้นหาชื่อของคุณ ตรวจรายการเสื้อ แล้วโอนค่าเสื้อพร้อมแนบสลิป';
   if (CFG.NOTE) { $('#note').textContent = CFG.NOTE; $('#note').hidden = false; }
-  if (CFG.ROOM_PLACEHOLDER) $('input[name=room]').placeholder = CFG.ROOM_PLACEHOLDER;
 
-  $('#c-all').textContent = DESIGNS.length;
-  $('#c-sport').textContent = DESIGNS.filter(d => d.style === 'sport').length;
-  $('#c-polo').textContent = DESIGNS.filter(d => d.style === 'polo').length;
+  // ---------- QR พร้อมเพย์ ----------
+  const QR = String(CFG.QR_IMAGE || '').trim();
+  const QR_AMT = Number(CFG.QR_AMOUNT) || 0;
+  if (QR) {
+    document.querySelectorAll('img[data-qr]').forEach(img => { img.src = QR; });
+    document.querySelectorAll('a[data-qr-link]').forEach(a => { a.href = QR; });
+  }
 
-  function banner(html, kind) {
+  // ยอดที่ยังต้องโอนของคนนี้ (ไม่นับสลิปที่รอครูตรวจ)
+  const due = p => (p.status === 'partial' ? p.remaining : p.amount) || 0;
+
+  // คำอธิบายการสแกน QR ตามยอดของแต่ละคน (QR ล็อกยอดไว้ สั่งหลายตัวต้องสแกนหลายครั้ง)
+  function qrText(p) {
+    const d = due(p);
+    if (!QR_AMT || !d) return 'สแกน QR โอนค่าเสื้อ แล้วแนบสลิปด้านล่าง';
+    const n = Math.round(d / QR_AMT);
+    if (n < 1 || Math.abs(n * QR_AMT - d) > 0.001) return `ยอดที่ต้องโอน <b>${baht(d)} บาท</b> แต่ QR ตั้งยอดไว้ ${baht(QR_AMT)} บาท สอบถามครูก่อนโอน`;
+    if (n === 1) return `สแกน QR โอน <b>${baht(d)} บาท</b> แล้วแนบสลิปด้านล่าง`;
+    return `ต้องโอนรวม <b>${baht(d)} บาท</b> = สแกน QR <b>${n} ครั้ง</b> ครั้งละ ${baht(QR_AMT)} บาท<br>แนบสลิปทีละใบ ส่งใบแรกแล้วกด "ส่งสลิปใบถัดไป"`;
+  }
+  const multi = p => QR && QR_AMT > 0 && p.amount > QR_AMT;
+
+  function setBanner(html, cls) {
     const b = $('#banner');
-    b.className = 'banner ' + (kind || '');
-    b.innerHTML = `<div class="wrap">${html}</div>`;
-    b.hidden = false;
-  }
-  if (DEMO) {
-    banner('<b>โหมดทดลอง</b> ยังไม่ได้เชื่อม Google Sheet คะแนนจะเก็บไว้ในเครื่องนี้เท่านั้น (ตั้งค่า API_URL ใน config.js)', 'warn');
-  }
-  if (NOT_CONFIGURED) {
-    state.votingOpen = false;
-    banner('<b>ยังไม่ได้เชื่อมระบบรับโหวต</b> ตอนนี้ส่งโหวตไม่ได้ กรุณาแจ้งครู', 'closed');
+    b.hidden = !html;
+    b.className = 'banner ' + (cls || '');
+    b.innerHTML = html ? '<div class="wrap">' + html + '</div>' : '';
   }
 
-  // ---------- กริดแบบเสื้อ ----------
-  function dots(d) {
-    return d.colors.map(c => `<i style="background:${chipBg(c.hex)}"></i>`).join('');
-  }
-
-  function renderGrid() {
-    const q = state.q.trim().toLowerCase().replace(/^แบบ(ที่)?\s*/, '');
-    state.list = DESIGNS.filter(d =>
-      (state.filter === 'all' || d.style === state.filter) &&
-      (!q || String(d.no) === q || d.code.toLowerCase().includes(q))
-    );
-    const sel = state.selection;
-    $('#grid').innerHTML = state.list.map(d => `
-      <button class="card${sel && sel.code === d.code ? ' is-sel' : ''}" data-code="${esc(d.code)}" aria-label="แบบที่ ${d.no} รหัส ${esc(d.code)}">
-        <div class="card-img"><img loading="lazy" decoding="async" src="${img.thumb(d.code)}" alt="" width="640" height="360"></div>
-        <div class="card-body">
-          <div class="card-title"><span class="no">แบบที่ ${d.no}</span><span class="code">${esc(d.code)}</span></div>
-          <div class="card-meta"><span class="tag tag-${d.style}">${STYLE_TH[d.style]}</span><span class="dots" aria-hidden="true">${dots(d)}</span></div>
-        </div>
-        ${sel && sel.code === d.code ? `<span class="sel-badge">เลือกอยู่ · สีที่ ${sel.colorNo}</span>` : ''}
-      </button>`).join('');
-    $('#empty').hidden = state.list.length > 0;
-  }
-
-  $('#grid').addEventListener('click', e => {
-    const card = e.target.closest('.card');
-    if (card) openDetail(card.dataset.code);
-  });
-  $('#filters').addEventListener('click', e => {
-    const b = e.target.closest('.chip');
-    if (!b) return;
-    state.filter = b.dataset.filter;
-    $$('.chip', $('#filters')).forEach(x => x.classList.toggle('is-on', x === b));
-    renderGrid();
-  });
-  $('#q').addEventListener('input', e => { state.q = e.target.value; renderGrid(); });
-
-  // ---------- โมดัล ----------
-  let lastFocus = null;
-  function openModal(el) {
-    lastFocus = document.activeElement;
-    el.hidden = false;
-    document.body.classList.add('no-scroll');
-    const f = el.querySelector('[autofocus], .sheet-head .close, .close');
-    if (f) setTimeout(() => f.focus(), 30);
-  }
-  function closeModal(el) {
-    el.hidden = true;
-    if (!$$('.modal, .lightbox').some(m => !m.hidden)) document.body.classList.remove('no-scroll');
-    if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
-  }
-  $$('.modal, .lightbox').forEach(m => m.addEventListener('click', e => {
-    if (e.target.closest('[data-close]')) closeModal(m);
-  }));
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      const open = ['#lightbox', '#voteModal', '#detail'].map(s => $(s)).find(m => !m.hidden);
-      if (open) closeModal(open);
-    } else if (!$('#detail').hidden && $('#lightbox').hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      if (document.activeElement && document.activeElement.matches('input')) return;
-      step(e.key === 'ArrowLeft' ? -1 : 1);
+  // ---------- โหลดรายชื่อ ----------
+  async function load() {
+    try {
+      const r = await SV.orders();
+      if (!r.ok) throw r;
+      state.people = r.people || [];
+      state.price = Number(r.price) || 0;
+      state.open = r.open !== false;
+      state.loadedAt = Date.now();
+      $('#loading').hidden = true;
+      renderInfo(r.payInfo);
+      renderList();
+      if (DEMO) setBanner('<b>โหมดทดลอง</b> ข้อมูลสมมติ เก็บไว้ในเครื่องนี้เท่านั้น', 'warn');
+      else if (!state.open) setBanner('<b>ปิดรับแจ้งโอนแล้ว</b> ยังดูสถานะของตัวเองได้', 'closed');
+      else if (r.stale) setBanner('แสดงข้อมูลที่บันทึกไว้ล่าสุด รายการเสื้ออาจยังไม่อัปเดต', 'warn');
+      else setBanner('');
+      if (state.cur) {
+        const fresh = state.people.find(p => p.id === state.cur.id);
+        if (fresh && !$('#detail').hidden && $('#d-done').hidden && !busy) { state.cur = fresh; renderStatus(); }
+      }
+    } catch (e) {
+      $('#loading').hidden = true;
+      const code = e && e.error;
+      if (code === 'not_configured' || NOT_CONFIGURED) setBanner('<b>ยังไม่ได้เชื่อมระบบ</b> ตอนนี้แจ้งโอนไม่ได้ กรุณาแจ้งครู', 'closed');
+      else if (code === 'no_source') setBanner('ครูยังไม่ได้ตั้งค่าใบสั่งเสื้อ ลองใหม่ภายหลัง', 'closed');
+      else setBanner('โหลดรายชื่อไม่สำเร็จ <button class="linkbtn" id="retry">ลองใหม่</button>', 'closed');
+      const retry = $('#retry');
+      if (retry) retry.onclick = () => { setBanner(''); $('#loading').hidden = false; load(); };
     }
+  }
+
+  function renderInfo(payInfo) {
+    $('#payinfo').hidden = false;
+    $('#price').textContent = state.price ? baht(state.price) : '–';
+    $('#qrBox').hidden = !QR;
+    if (QR) {
+      $('#qrAmount').textContent = !QR_AMT ? 'ใส่ยอดตามจำนวนเสื้อที่สั่ง'
+        : QR_AMT === state.price ? `QR นี้ตั้งยอดไว้ ${baht(QR_AMT)} บาท = เสื้อ 1 ตัว · สั่งกี่ตัว สแกนโอนกี่ครั้ง`
+        : `QR นี้ตั้งยอดไว้ ${baht(QR_AMT)} บาท`;
+    }
+    const text = String(payInfo || '').trim();
+    $('#howto').hidden = Boolean(QR) && !text;
+    $('#payText').textContent = text || 'สอบถามช่องทางโอนจากครูผู้ดูแล';
+  }
+
+  // ---------- รายชื่อ ----------
+  const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+
+  function renderList() {
+    const counts = { all: state.people.length, todo: 0, wait: 0, ok: 0 };
+    state.people.forEach(p => { counts[GROUP[p.status]]++; });
+    Object.keys(counts).forEach(k => { $('#c-' + k).textContent = counts[k]; });
+
+    const q = norm(state.q);
+    const list = state.people
+      .filter(p => state.filter === 'all' || GROUP[p.status] === state.filter)
+      .filter(p => !q || norm(p.name + p.room + p.items.map(i => i.nick + i.screen).join('')).includes(q))
+      .sort((a, b) => a.room.localeCompare(b.room, 'th', { numeric: true, sensitivity: 'base' }) || a.name.localeCompare(b.name, 'th'));
+
+    $('#list').innerHTML = list.map(p => {
+      const st = STATUS[p.status] || STATUS.none;
+      const money = p.amount ? ' · ' + baht(p.amount) + ' บาท' : '';
+      return `<li><button class="person" data-id="${esc(p.id)}">
+        <span class="p-main"><b>${esc(p.name)}</b><span>${esc(p.room || 'ไม่ระบุชั้น')} · ${p.qty} ตัว${money}</span></span>
+        <span class="badge ${st.cls}">${st.label}</span>
+      </button></li>`;
+    }).join('');
+    $('#empty').hidden = list.length > 0 || !state.loadedAt;
+  }
+
+  $('#q').addEventListener('input', e => { state.q = e.target.value; renderList(); });
+  $('#filters').addEventListener('click', e => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    state.filter = btn.dataset.filter;
+    document.querySelectorAll('#filters .chip').forEach(c => c.classList.toggle('is-on', c === btn));
+    renderList();
+  });
+  $('#list').addEventListener('click', e => {
+    const btn = e.target.closest('.person');
+    if (btn) openDetail(btn.dataset.id);
   });
 
-  // ---------- หน้ารายละเอียด ----------
-  function openDetail(code) {
-    const d = byCode[code];
-    if (!d) return;
-    state.open = d;
-    const sel = state.selection;
-    state.pick = sel && sel.code === code ? sel.colorNo : null;
-    $('#d-title').innerHTML = `แบบที่ ${d.no} <span>${esc(d.code)}</span>`;
-    const im = $('#d-img');
-    im.src = img.catalog(d.code);
-    im.alt = `แคตตาล็อกแบบที่ ${d.no} รหัส ${d.code}`;
-    $('#d-swatches').innerHTML = d.colors.map(c => `
-      <button class="sw" role="radio" aria-checked="false" data-n="${c.n}" aria-label="สีที่ ${c.n} ${esc(c.name)}">
-        <span class="sw-img"><img loading="lazy" src="${img.color(d.code, c.n)}" alt=""></span>
-        <span class="sw-cap"><b>${c.n}</b><span>${esc(c.name)}</span></span>
-      </button>`).join('');
-    updatePick();
-    if ($('#detail').hidden) openModal($('#detail'));
-    $('#detail .sheet-body').scrollTop = 0;
+  // ---------- รายละเอียด ----------
+  let lastFocus = null;
+  let busy = false;
+
+  function openDetail(id) {
+    const p = state.people.find(x => x.id === id);
+    if (!p) return;
+    state.cur = p;
+    lastFocus = document.activeElement;
+    $('#d-title').textContent = p.name;
+    $('#d-items').innerHTML = p.items.map(it => {
+      const size = [it.shirt && 'เสื้อ ' + it.shirt, it.pants && 'กางเกง ' + it.pants, it.qty + ' ตัว'].filter(Boolean).join(' · ');
+      return `<li>
+        <div class="it-top"><span class="num">${esc(it.number || '–')}</span><b>${esc(it.screen || '(ไม่มีชื่อสกรีน)')}</b></div>
+        <div class="it-meta">${esc(size)}${it.nick ? ' · ชื่อเล่น ' + esc(it.nick) : ''}</div>
+        ${it.note ? `<div class="it-note">${esc(it.note)}</div>` : ''}
+      </li>`;
+    }).join('');
+    $('#d-total').innerHTML = state.price
+      ? `${esc(p.room || 'ไม่ระบุชั้น')} · รวม ${p.qty} ตัว × ${baht(state.price)} บาท = <b>${baht(p.amount)} บาท</b>`
+      : `${esc(p.room || 'ไม่ระบุชั้น')} · รวม ${p.qty} ตัว`;
+    resetForm();
+    renderStatus();
+    $('#d-main').hidden = false;
+    $('#d-done').hidden = true;
+    $('#detail').hidden = false;
+    document.body.classList.add('no-scroll');
+    $('#detail .close').focus();
   }
 
-  function step(dir) {
-    if (!state.open) return;
-    const list = state.list.length ? state.list : DESIGNS;
-    let i = list.findIndex(d => d.code === state.open.code);
-    if (i < 0) i = 0;
-    const next = list[(i + dir + list.length) % list.length];
-    openDetail(next.code);
-  }
-  $('#d-prev').addEventListener('click', () => step(-1));
-  $('#d-next').addEventListener('click', () => step(1));
+  function renderStatus() {
+    const p = state.cur;
+    const when = p.lastAt ? new Date(p.lastAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+    const box = {
+      ok: `<b>✅ จ่ายครบแล้ว</b><span>ครูยืนยันยอด ${baht(p.paid)} บาท ขอบคุณครับ</span>`,
+      wait: `<b>⏳ ส่งสลิปแล้ว รอครูตรวจ</b><span>${when ? 'ส่งเมื่อ ' + esc(when) + ' · ' : ''}${multi(p)
+        ? `สั่ง ${p.qty} ตัว ต้องโอนรวม ${baht(p.amount)} บาท ถ้ายังส่งสลิปไม่ครบ กด "ส่งสลิปใบถัดไป"`
+        : 'ถ้าส่งผิด กด "ส่งสลิปใหม่" ได้'}</span>`,
+      partial: `<b>ครูยืนยันแล้ว ${baht(p.paid)} บาท</b><span>ยังขาดอีก ${baht(p.remaining)} บาท</span>`,
+      bad: `<b>❌ สลิปไม่ถูกต้อง</b><span>${p.note ? esc(p.note) + ' · ' : ''}กรุณาส่งใหม่ด้านล่าง</span>`,
+      none: `<b>ยังไม่แจ้งโอน</b><span>${p.amount ? 'ยอดที่ต้องโอน ' + baht(p.amount) + ' บาท' : 'ตรวจรายการเสื้อ แล้วแจ้งโอนด้านล่าง'}</span>`,
+    }[p.status] || '';
+    const closed = state.open ? '' : '<span class="closed-note">ปิดรับแจ้งโอนแล้ว</span>';
+    const el = $('#d-status');
+    el.className = 'status-box ' + (STATUS[p.status] || STATUS.none).cls;
+    el.innerHTML = box + closed;
 
-  function updatePick() {
-    const d = state.open;
-    $$('.sw', $('#d-swatches')).forEach(b => {
-      const on = +b.dataset.n === state.pick;
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-checked', on ? 'true' : 'false');
-    });
-    const c = state.pick && d.colors[state.pick - 1];
-    $('#d-picked').innerHTML = c ? `สีที่ <b>${c.n}</b> · ${esc(c.name)}` : 'ยังไม่ได้เลือกสี';
-    const btn = $('#d-choose');
-    btn.disabled = !c;
-    btn.textContent = c ? `เลือกแบบที่ ${d.no} สีที่ ${c.n}` : 'เลือกสีก่อน';
+    const canPay = state.open && ['none', 'bad', 'partial'].includes(p.status);
+    $('#payForm').hidden = !canPay;
+    $('#resend').hidden = !(state.open && p.status === 'wait');
+    $('#resend').textContent = multi(p) ? 'ส่งสลิปใบถัดไป / ส่งใหม่' : 'ส่งสลิปใหม่';
+    $('#d-qr').hidden = !QR;
+    if (QR) $('#d-qr-text').innerHTML = qrText(p);
   }
 
-  $('#d-swatches').addEventListener('click', e => {
-    const b = e.target.closest('.sw');
-    if (!b) return;
-    state.pick = +b.dataset.n;
-    updatePick();
+  $('#resend').addEventListener('click', () => {
+    $('#resend').hidden = true;
+    $('#payForm').hidden = false;
+    $('#payForm [name=confirm]').focus();
   });
 
-  $('#d-choose').addEventListener('click', () => {
-    if (!state.open || !state.pick) return;
-    state.selection = { code: state.open.code, colorNo: state.pick };
-    closeModal($('#detail'));
-    renderSelbar();
-    renderGrid();
-    openVote();
-  });
-
-  // ขยายรูป
-  $('#d-zoom').addEventListener('click', () => {
-    const d = state.open;
-    $('#lb-img').src = img.catalog(d.code);
-    $('#lb-img').alt = $('#d-img').alt;
-    $('.lb-scroll').classList.remove('zoomed');
-    openModal($('#lightbox'));
-  });
-  $('#lb-img').addEventListener('click', () => $('.lb-scroll').classList.toggle('zoomed'));
-
-  // ---------- แถบตัวเลือก ----------
-  function selInfo() {
-    const s = state.selection;
-    if (!s) return null;
-    const d = byCode[s.code];
-    return { d, c: d.colors[s.colorNo - 1] };
+  function localNow() {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
   }
-  function renderSelbar() {
-    const info = selInfo();
-    $('#selbar').hidden = !info;
-    document.body.classList.toggle('has-selbar', !!info);
-    if (!info) return;
-    $('#sel-img').src = img.color(info.d.code, info.c.n);
-    $('#sel-title').textContent = `แบบที่ ${info.d.no} · ${info.d.code}`;
-    $('#sel-sub').textContent = `สีที่ ${info.c.n} · ${info.c.name}`;
-  }
-  $('#sel-change').addEventListener('click', () => openDetail(state.selection.code));
-  $('#sel-go').addEventListener('click', openVote);
 
-  // ---------- ฟอร์มโหวต ----------
-  const form = $('#voteForm');
-  // ไม่เติมชื่อให้อัตโนมัติ: เครื่องเดียวอาจใช้ร่วมกันหลายคน ถ้าเติมชื่อคนก่อนไว้ เพื่อนอาจกดส่งทับคะแนนคนอื่น
-  function openVote() {
-    const info = selInfo();
-    if (!info) return;
-    $('#v-img').src = img.color(info.d.code, info.c.n);
-    $('#v-choice').textContent = `แบบที่ ${info.d.no} · ${info.d.code}`;
-    $('#v-color').textContent = `สีที่ ${info.c.n} · ${info.c.name}`;
-    form.hidden = false;
-    $('#v-done').hidden = true;
+  function resetForm() {
+    const f = $('#payForm');
+    const p = state.cur;
+    f.reset();
+    // QR ล็อกยอดไว้ → 1 สลิป = ยอดของ QR (สั่งหลายตัวส่งทีละใบ)
+    const d = due(p);
+    f.amount.value = multi(p) && d > QR_AMT ? QR_AMT : (d || '');
+    f.paidAt.value = localNow();
+    f.paidAt.max = localNow();
+    setSlip(null);
     showMsg('');
-    const sub = $('#v-submit');
-    sub.disabled = !state.votingOpen;
-    sub.textContent = state.votingOpen ? 'ยืนยันส่งโหวต' : 'ปิดรับโหวตแล้ว';
-    openModal($('#voteModal'));
+    $('#f-submit').disabled = false;
+    $('#f-submit').textContent = 'ส่งแจ้งโอน';
   }
 
-  function showMsg(text, kind) {
-    const m = $('#v-msg');
-    m.textContent = text;
-    m.className = 'msg ' + (kind || 'err');
-    m.hidden = !text;
+  // ---------- สลิป ----------
+  function setSlip(file) {
+    state.slip = file;
+    const img = $('#slipPreview');
+    if (img.src) URL.revokeObjectURL(img.src);
+    if (file) {
+      img.src = URL.createObjectURL(file);
+      img.hidden = false;
+      $('#slipHint').lastChild.textContent = ' เปลี่ยนรูป';
+      $('#slipBox').classList.add('has-img');
+    } else {
+      img.removeAttribute('src');
+      img.hidden = true;
+      $('#slip').value = '';
+      $('#slipHint').lastChild.textContent = ' แตะเพื่อเลือกรูปสลิป';
+      $('#slipBox').classList.remove('has-img');
+    }
+  }
+  $('#slip').addEventListener('change', e => {
+    setSlip(e.target.files[0] || null);
+    if (state.slip) showMsg('');
+  });
+
+  function decode(file) {
+    if (window.createImageBitmap) return createImageBitmap(file);
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = URL.createObjectURL(file);
+    });
+  }
+  function fileB64(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1]);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+  // ย่อรูปให้ด้านยาวไม่เกิน 1600px เป็น JPEG (สลิปยังอ่านชัด ส่งเร็ว)
+  async function shrink(file) {
+    try {
+      const im = await decode(file);
+      const w0 = im.width || im.naturalWidth, h0 = im.height || im.naturalHeight;
+      const s = Math.min(1, 1600 / Math.max(w0, h0));
+      const w = Math.round(w0 * s), h = Math.round(h0 * s);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, w, h);
+      g.drawImage(im, 0, 0, w, h);
+      return { data: c.toDataURL('image/jpeg', 0.85).split(',')[1], type: 'image/jpeg' };
+    } catch (e) {
+      const ok = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+      if (!ok.includes(file.type)) throw new Error('no_slip');
+      if (file.size > 6 * 1024 * 1024) throw new Error('slip_too_big');
+      return { data: await fileB64(file), type: file.type };
+    }
   }
 
-  form.addEventListener('submit', async e => {
+  // ---------- ส่งแจ้งโอน ----------
+  function showMsg(t) {
+    const m = $('#f-msg');
+    m.textContent = t;
+    m.hidden = !t;
+    if (t) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  $('#payForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const info = selInfo();
-    if (!info) return;
-    const name = form.name.value.trim().replace(/\s+/g, ' ');
-    const room = form.room.value.trim();
-    if (name.length < 2) { showMsg('กรุณากรอกชื่อ-นามสกุล'); form.name.focus(); return; }
-    if (!room) { showMsg('กรุณากรอกชั้นเรียน'); form.room.focus(); return; }
+    if (busy) return;
+    const f = e.target;
+    const p = state.cur;
+    const amount = Number(f.amount.value);
+    if (!f.confirm.checked) return showMsg('กรุณาตรวจรายการเสื้อ แล้วติ๊กยืนยันว่าถูกต้อง');
+    if (!(amount > 0)) { f.amount.focus(); return showMsg('กรุณากรอกยอดที่โอน'); }
+    if (!f.paidAt.value) { f.paidAt.focus(); return showMsg('กรุณากรอกวันเวลาที่โอน'); }
+    if (!state.slip) return showMsg('กรุณาแนบรูปสลิป');
 
-    const payload = {
-      name, room,
-      designNo: info.d.no, code: info.d.code,
-      colorNo: info.c.n, colorName: info.c.name,
-    };
-    const btn = $('#v-submit');
+    busy = true;
+    showMsg('');
+    const btn = $('#f-submit');
     btn.disabled = true;
     btn.textContent = 'กำลังส่ง…';
-    showMsg('');
     try {
-      const r = await window.SV.vote(payload);
-      if (!r || !r.ok) {
-        const map = { closed: 'ปิดรับโหวตแล้ว', invalid: 'ข้อมูลไม่ครบ กรุณาตรวจสอบอีกครั้ง', not_configured: 'ยังไม่ได้เชื่อมระบบรับโหวต' };
-        throw new Error(map[r && r.error] || (r && r.error) || 'ส่งไม่สำเร็จ');
-      }
-      localStorage.setItem(LS_LAST, JSON.stringify({ code: info.d.code, colorNo: info.c.n, at: Date.now() }));
-      form.hidden = true;
-      $('#v-done').hidden = false;
-      $('#v-done-text').textContent =
-        `${name} (${room}) ${r.updated ? 'เปลี่ยนโหวตเป็น' : 'โหวต'} แบบที่ ${info.d.no} · ${info.d.code} สีที่ ${info.c.n} (${info.c.name})`;
-      // ล้างฟอร์มและตัวเลือก ให้คนถัดไปที่ใช้เครื่องเดียวกันเริ่มใหม่
-      form.reset();
-      state.selection = null;
-      renderSelbar();
-      renderGrid();
-      renderLast();
+      const img = await shrink(state.slip);
+      const r = await SV.pay({ id: p.id, amount, paidAt: f.paidAt.value, message: f.message.value.trim(), slip: img.data, slipType: img.type });
+      if (!r.ok) throw new Error(r.error || 'error');
+      // ยังโอนไม่ครบ (นับเฉพาะตอนที่ไม่มีสลิปอื่นรอตรวจอยู่ก่อน)
+      const left = p.status === 'wait' ? 0 : Math.round((due(p) - amount) * 100) / 100;
+      p.status = 'wait';
+      p.lastAt = new Date().toISOString();
+      renderList();
+      $('#d-done-text').textContent = `${p.name} แจ้งโอน ${baht(amount)} บาท เรียบร้อย` +
+        (left > 0 ? ` · ยังต้องโอนอีก ${baht(left)} บาท แตะชื่อตัวเองอีกครั้งแล้วกด "ส่งสลิปใบถัดไป"` : '');
+      $('#d-main').hidden = true;
+      $('#d-done').hidden = false;
+      load();
     } catch (err) {
-      showMsg('ส่งไม่สำเร็จ: ' + (err.message || err) + ' — ลองใหม่อีกครั้ง หรือแจ้งครู');
+      const code = err && err.message;
+      showMsg(ERR[code] || (code && !/^HTTP|Failed to fetch|NetworkError|Load failed/i.test(code) ? code : 'ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'));
+      btn.disabled = false;
+      btn.textContent = 'ส่งแจ้งโอน';
     } finally {
-      btn.disabled = !state.votingOpen;
-      btn.textContent = state.votingOpen ? 'ยืนยันส่งโหวต' : 'ปิดรับโหวตแล้ว';
+      busy = false;
     }
   });
 
-  // แสดงว่าเครื่องนี้เคยโหวตอะไรไป
-  function renderLast() {
-    let last = null;
-    try { last = JSON.parse(localStorage.getItem(LS_LAST) || 'null'); } catch (e) { /* ignore */ }
-    if (!last || !byCode[last.code] || !state.votingOpen) return;
-    const d = byCode[last.code];
-    const c = d.colors[last.colorNo - 1];
-    if (!c) return;
-    if (DEMO) return; // โหมดทดลองมีแบนเนอร์อยู่แล้ว
-    banner(`โหวตล่าสุดจากเครื่องนี้: <b>แบบที่ ${d.no} · ${esc(d.code)}</b> สีที่ ${c.n} — ถ้าใช้เครื่องร่วมกับเพื่อน ให้กรอกชื่อและห้องของตัวเองทุกครั้ง`, 'ok');
+  // ---------- ปิดหน้าต่าง ----------
+  function closeDetail() {
+    if (busy) return;
+    $('#detail').hidden = true;
+    document.body.classList.remove('no-scroll');
+    setSlip(null);
+    state.cur = null;
+    if (lastFocus) lastFocus.focus();
   }
+  $('#detail').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeDetail(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#detail').hidden) closeDetail(); });
 
-  // ---------- เช็กว่าเปิดรับโหวตอยู่ไหม ----------
-  async function checkStatus() {
-    if (DEMO || NOT_CONFIGURED) return;
-    try {
-      const s = await window.SV.status();
-      state.votingOpen = !!(s && s.open);
-      if (!state.votingOpen) banner('<b>ปิดรับโหวตแล้ว</b> ยังดูแบบเสื้อได้ แต่ส่งโหวตไม่ได้', 'closed');
-      else renderLast();
-    } catch (e) {
-      // เช็กไม่ได้ก็ยังให้ลองส่งได้ ระบบหลังบ้านจะตรวจอีกชั้น
-      renderLast();
-    }
-  }
+  // กลับมาที่แท็บนี้หลังไปโอนเงินในแอปธนาคาร → โหลดสถานะใหม่
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - state.loadedAt > 30000 && !busy) load();
+  });
 
-  renderGrid();
-  checkStatus();
+  load();
 })();

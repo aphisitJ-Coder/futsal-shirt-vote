@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>โหวตเสื้อทีมฟุตซอล</title>
-  <meta name="description" content="เลือกแบบและสีเสื้อทีมที่อยากได้ แล้วส่งโหวต">
+  <title>ยืนยันการสั่งเสื้อทีมฟุตซอล</title>
+  <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0f1b2d">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,127 +15,135 @@
   <header class="hero">
     <div class="wrap">
       <p class="eyebrow">ฟุตซอล · เสื้อทีม</p>
-      <h1 id="title">โหวตเสื้อทีมฟุตซอล</h1>
+      <h1 id="title">ยืนยันการสั่งเสื้อทีมฟุตซอล</h1>
       <p id="subtitle" class="sub"></p>
       <p id="note" class="note" hidden></p>
       <ol class="steps" aria-label="ขั้นตอน">
-        <li><span>1</span>แตะแบบที่ชอบ</li>
-        <li><span>2</span>เลือกสี</li>
-        <li><span>3</span>กรอกชื่อ แล้วส่งโหวต</li>
+        <li><span>1</span>ค้นหาชื่อตัวเอง</li>
+        <li><span>2</span>ตรวจรายการเสื้อ</li>
+        <li><span>3</span>สแกน QR โอน แล้วแนบสลิป</li>
       </ol>
     </div>
   </header>
 
   <div id="banner" class="banner" hidden></div>
 
-  <div class="toolbar" role="toolbar" aria-label="กรองแบบเสื้อ">
-    <div class="wrap toolbar-in">
-      <div class="chips" id="filters">
-        <button class="chip is-on" data-filter="all">ทั้งหมด <b id="c-all"></b></button>
-        <button class="chip" data-filter="sport">เสื้อกีฬา <b id="c-sport"></b></button>
-        <button class="chip" data-filter="polo">โปโล <b id="c-polo"></b></button>
-      </div>
-      <label class="search">
-        <span class="sr">ค้นหาแบบ</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.24-1.4 1.4-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
-        <input id="q" type="search" inputmode="search" placeholder="ค้นหา เลขแบบ / รหัส" autocomplete="off">
-      </label>
-    </div>
-  </div>
-
   <main class="wrap">
-    <div id="grid" class="grid" aria-live="polite"></div>
-    <p id="empty" class="empty" hidden>ไม่พบแบบที่ค้นหา</p>
-    <p class="foot">รูปแบบเสื้อจากแคตตาล็อกผู้ผลิต · ชื่อสีเป็นคำอธิบายคร่าว ๆ ให้ดูจากรูปเป็นหลัก</p>
+    <section id="payinfo" class="payinfo" hidden>
+      <div class="price">
+        <span>ราคา</span>
+        <b id="price">–</b>
+        <span>บาท / ตัว</span>
+      </div>
+      <figure id="qrBox" class="qr" hidden>
+        <a class="qr-img" data-qr-link target="_blank" rel="noopener"><img data-qr alt="QR พร้อมเพย์สำหรับโอนค่าเสื้อ" width="786" height="1270" loading="lazy"></a>
+        <figcaption>
+          <h2>สแกน QR พร้อมเพย์</h2>
+          <p><b id="qrAmount"></b></p>
+          <p class="hint">ใช้มือถือเครื่องเดียวกับแอปธนาคาร? กดค้างที่รูปแล้วเลือกบันทึกรูป (หรือกดปุ่มด้านล่าง) จากนั้นเปิดแอปธนาคาร เลือก <b>สแกน</b> แล้วเลือกรูปจากแกลเลอรี</p>
+          <a class="btn ghost" data-qr-link download="futsal-shirt-qr.jpg">บันทึกรูป QR</a>
+        </figcaption>
+      </figure>
+      <div id="howto" class="howto" hidden>
+        <h2>ช่องทางโอน</h2>
+        <p id="payText"></p>
+      </div>
+    </section>
+
+    <div class="tools">
+      <label class="search">
+        <span class="sr">ค้นหาชื่อ</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.24-1.4 1.4-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+        <input id="q" type="search" inputmode="search" placeholder="พิมพ์ชื่อ ชื่อเล่น หรือชั้นเรียน" autocomplete="off">
+      </label>
+      <div class="chips" id="filters" role="group" aria-label="กรองตามสถานะ">
+        <button class="chip is-on" data-filter="all">ทั้งหมด <b id="c-all"></b></button>
+        <button class="chip" data-filter="todo">ยังไม่จ่าย <b id="c-todo"></b></button>
+        <button class="chip" data-filter="wait">รอครูตรวจ <b id="c-wait"></b></button>
+        <button class="chip" data-filter="ok">จ่ายครบ <b id="c-ok"></b></button>
+      </div>
+    </div>
+
+    <p id="loading" class="empty">กำลังโหลดรายชื่อ…</p>
+    <ul id="list" class="people" aria-live="polite"></ul>
+    <p id="empty" class="empty" hidden>ไม่พบชื่อที่ค้นหา ถ้ายังไม่ได้สั่งเสื้อ หรือชื่อผิด แจ้งครูผู้ดูแล</p>
+    <p class="foot">รายชื่อและรายการเสื้อมาจากใบสั่งเสื้อ ถ้าไซซ์หรือชื่อสกรีนผิด แจ้งครูก่อนโอน หรือพิมพ์บอกในช่องข้อความตอนแจ้งโอน</p>
   </main>
 
-  <!-- แถบแสดงตัวเลือกปัจจุบัน -->
-  <div id="selbar" class="selbar" hidden>
-    <div class="wrap selbar-in">
-      <img id="sel-img" alt="">
-      <div class="sel-text">
-        <b id="sel-title"></b>
-        <span id="sel-sub"></span>
-      </div>
-      <button id="sel-change" class="btn ghost">เปลี่ยน</button>
-      <button id="sel-go" class="btn primary">ส่งโหวต</button>
-    </div>
-  </div>
-
-  <!-- หน้ารายละเอียดแบบ + เลือกสี -->
+  <!-- รายละเอียดคนสั่ง + แจ้งโอน -->
   <div id="detail" class="modal" hidden>
     <div class="backdrop" data-close></div>
-    <section class="sheet sheet-wide" role="dialog" aria-modal="true" aria-labelledby="d-title">
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="d-title">
       <header class="sheet-head">
-        <button class="icon-btn" id="d-prev" aria-label="แบบก่อนหน้า"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg></button>
         <h2 id="d-title"></h2>
-        <button class="icon-btn" id="d-next" aria-label="แบบถัดไป"><svg viewBox="0 0 24 24"><path d="M8.6 18.6 10 20l8-8-8-8-1.4 1.4 6.6 6.6z"/></svg></button>
         <button class="icon-btn close" data-close aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button>
       </header>
-      <div class="sheet-body d-body">
-        <figure class="d-figure">
-          <button id="d-zoom" class="zoom" aria-label="ขยายรูปแคตตาล็อก"><img id="d-img" alt=""></button>
-          <figcaption>แตะรูปเพื่อขยาย</figcaption>
-        </figure>
-        <div class="d-colors">
-          <h3>เลือกสี <small>(10 สี เรียงตามรูป ซ้าย→ขวา บน→ล่าง)</small></h3>
-          <div id="d-swatches" class="swatches" role="radiogroup" aria-label="สีเสื้อ"></div>
+
+      <div id="d-main" class="sheet-body d-body">
+        <div id="d-status" class="status-box"></div>
+
+        <div>
+          <h3 class="h3">รายการเสื้อ</h3>
+          <ul id="d-items" class="items"></ul>
+          <p id="d-total" class="total"></p>
         </div>
-      </div>
-      <footer class="sheet-foot">
-        <span id="d-picked" class="picked">ยังไม่ได้เลือกสี</span>
-        <button id="d-choose" class="btn primary" disabled>เลือกแบบนี้</button>
-      </footer>
-    </section>
-  </div>
 
-  <!-- ขยายรูป -->
-  <div id="lightbox" class="lightbox" hidden>
-    <button class="icon-btn close" data-close aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button>
-    <div class="lb-scroll"><img id="lb-img" alt=""></div>
-  </div>
+        <button id="resend" class="btn ghost block" type="button" hidden>ส่งสลิปใหม่</button>
 
-  <!-- ฟอร์มส่งโหวต -->
-  <div id="voteModal" class="modal" hidden>
-    <div class="backdrop" data-close></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="v-title">
-      <header class="sheet-head">
-        <h2 id="v-title">ส่งโหวต</h2>
-        <button class="icon-btn close" data-close aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button>
-      </header>
-      <form id="voteForm" class="sheet-body vote-body" novalidate>
-        <div class="choice">
-          <img id="v-img" alt="">
-          <div>
-            <span class="label">ตัวเลือกของคุณ</span>
-            <b id="v-choice"></b>
-            <span id="v-color"></span>
+        <form id="payForm" class="pay-form" novalidate hidden>
+          <h3 class="h3">แจ้งโอน</h3>
+          <div id="d-qr" class="d-qr" hidden>
+            <a class="qr-img" data-qr-link target="_blank" rel="noopener"><img data-qr alt="QR พร้อมเพย์สำหรับโอนค่าเสื้อ" width="786" height="1270" loading="lazy"></a>
+            <div>
+              <p id="d-qr-text"></p>
+              <a class="btn ghost" data-qr-link download="futsal-shirt-qr.jpg">บันทึกรูป QR</a>
+            </div>
           </div>
-        </div>
-        <label class="field">
-          <span>ชื่อ-นามสกุล</span>
-          <input name="name" required maxlength="80" autocomplete="name" placeholder="ชื่อ นามสกุล">
-        </label>
-        <label class="field">
-          <span>ชั้นเรียน</span>
-          <input name="room" required maxlength="20" placeholder="เช่น PCP3, Deck4">
-        </label>
-        <p class="hint">โหวตได้คนละ 1 เสียง ถ้าส่งซ้ำด้วยชื่อและชั้นเรียนเดิม ระบบจะใช้คำตอบล่าสุด</p>
-        <p id="v-msg" class="msg" role="alert" hidden></p>
-        <button id="v-submit" class="btn primary block" type="submit">ยืนยันส่งโหวต</button>
-      </form>
-      <div id="v-done" class="sheet-body done" hidden>
+          <label class="check">
+            <input type="checkbox" name="confirm">
+            <span>ตรวจแล้ว รายการเสื้อด้านบนถูกต้อง</span>
+          </label>
+          <div class="row2">
+            <label class="field">
+              <span>ยอดที่โอน (บาท)</span>
+              <input name="amount" type="number" inputmode="decimal" min="1" step="0.01" required>
+            </label>
+            <label class="field">
+              <span>วันเวลาที่โอน</span>
+              <input name="paidAt" type="datetime-local" required>
+            </label>
+          </div>
+          <div class="field">
+            <span>สลิปการโอน</span>
+            <label class="slip" id="slipBox">
+              <input id="slip" type="file" accept="image/*">
+              <img id="slipPreview" alt="ตัวอย่างสลิป" hidden>
+              <span id="slipHint" class="slip-hint">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14H5V5h14m0-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm-4.86 8.86-3 3.87L9 13.14 6 17h12l-3.86-5.14Z"/></svg>
+                แตะเพื่อเลือกรูปสลิป
+              </span>
+            </label>
+          </div>
+          <label class="field">
+            <span>ข้อความถึงครู <small>(ถ้ามี)</small></span>
+            <input name="message" maxlength="300" placeholder="เช่น ขอเปลี่ยนไซซ์กางเกงเป็น XL">
+          </label>
+          <p id="f-msg" class="msg err" role="alert" hidden></p>
+          <button id="f-submit" class="btn primary block" type="submit">ส่งแจ้งโอน</button>
+        </form>
+      </div>
+
+      <div id="d-done" class="sheet-body done" hidden>
         <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7z"/></svg></div>
-        <h3>ส่งโหวตแล้ว ขอบคุณ!</h3>
-        <p id="v-done-text"></p>
-        <p class="hint">ถ้าเปลี่ยนใจ เลือกแบบใหม่แล้วส่งอีกครั้งได้ ระบบจะใช้คำตอบล่าสุด</p>
+        <h3>ส่งสลิปแล้ว</h3>
+        <p id="d-done-text"></p>
+        <p class="hint">ครูจะตรวจสลิปแล้วเปลี่ยนสถานะเป็น "จ่ายครบ" กลับมาดูที่หน้านี้ได้</p>
         <button class="btn primary block" data-close>ปิด</button>
       </div>
     </section>
   </div>
 
   <script src="config.js"></script>
-  <script src="data/designs.js"></script>
   <script src="assets/common.js"></script>
   <script src="assets/app.js"></script>
 </body>
