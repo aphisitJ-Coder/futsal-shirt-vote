@@ -226,7 +226,7 @@
     const name = form.name.value.trim().replace(/\s+/g, ' ');
     const room = form.room.value.trim();
     if (name.length < 2) { showMsg('กรุณากรอกชื่อ-นามสกุล'); form.name.focus(); return; }
-    if (!room) { showMsg('กรุณากรอกชั้น/ห้อง'); form.room.focus(); return; }
+    if (!room) { showMsg('กรุณากรอกชั้นเรียน'); form.room.focus(); return; }
 
     const payload = {
       name, room,

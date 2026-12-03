@@ -28,10 +28,9 @@
     color: (code, n) => `img/color/${code}-${n}.jpg`,
   };
 
+  // ห้อง: ไม่สนตัวเล็กใหญ่ ช่องว่าง จุด และ "ม." นำหน้า เช่น "PCP 3" = "pcp3", "ม. 4/2" = "4/2"
   function normRoom(room) {
-    const s = String(room || '').trim().toLowerCase();
-    const digits = s.replace(/[^0-9/]/g, '');
-    return digits || s.replace(/\s+/g, '');
+    return String(room || '').toLowerCase().replace(/\s+/g, '').replace(/^ม\.?/, '').replace(/\./g, '');
   }
   // ชื่อ: ตัดคำนำหน้าและช่องว่างออก ให้ "นายสมชาย  ใจดี" กับ "สมชาย ใจดี" นับเป็นคนเดียวกัน
   function normName(name) {

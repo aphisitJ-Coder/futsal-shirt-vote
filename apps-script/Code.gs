@@ -17,8 +17,8 @@
 const SHEET_VOTES = 'ผลโหวต';
 const SHEET_SETTINGS = 'ตั้งค่า';
 const SHEET_SUMMARY = 'สรุป';
-// คอลัมน์: A เวลา | B ชื่อ | C ชั้น/ห้อง | D แบบที่ | E รหัสแบบ | F สีที่ | G ชื่อสี | H รหัสผู้โหวต | I แก้คำตอบ
-const HEADERS = ['เวลา', 'ชื่อ-นามสกุล', 'ชั้น/ห้อง', 'แบบที่', 'รหัสแบบ', 'สีที่', 'ชื่อสี', 'รหัสผู้โหวต', 'แก้คำตอบ (ครั้ง)'];
+// คอลัมน์: A เวลา | B ชื่อ | C ชั้นเรียน | D แบบที่ | E รหัสแบบ | F สีที่ | G ชื่อสี | H รหัสผู้โหวต | I แก้คำตอบ
+const HEADERS = ['เวลา', 'ชื่อ-นามสกุล', 'ชั้นเรียน', 'แบบที่', 'รหัสแบบ', 'สีที่', 'ชื่อสี', 'รหัสผู้โหวต', 'แก้คำตอบ (ครั้ง)'];
 const NCOL = HEADERS.length;
 const COL_KEY = 8;   // H
 const COL_EDITS = 9; // I
@@ -41,8 +41,18 @@ function setup() {
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* รันจากหน้า Apps Script จะไม่มีหน้าต่าง ดูใน Log แทน */ }
 }
 
-function ensureSheets_() {
+// ปกติสคริปต์ที่สร้างจากเมนู ส่วนขยาย > Apps Script ในชีตจะรู้จักชีตเอง
+// ถ้าสร้างแยก ให้ไปที่ ตั้งค่าโปรเจกต์ (⚙️) > Script properties เพิ่ม SHEET_ID = รหัสชีต (ส่วนใน URL หลัง /d/)
+function getSs_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) return ss;
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) throw new Error('ไม่พบชีต: ใส่ SHEET_ID ใน Script properties');
+  return SpreadsheetApp.openById(id);
+}
+
+function ensureSheets_() {
+  const ss = getSs_();
 
   let votes = ss.getSheetByName(SHEET_VOTES);
   if (!votes) {
@@ -107,10 +117,9 @@ function clean_(v, max) {
     .slice(0, max);
 }
 
+// ห้อง: ไม่สนตัวเล็กใหญ่ ช่องว่าง จุด และ "ม." นำหน้า เช่น "PCP 3" = "pcp3", "ม. 4/2" = "4/2"
 function normRoom_(room) {
-  const s = String(room || '').trim().toLowerCase();
-  const digits = s.replace(/[^0-9/]/g, '');
-  return digits || s.replace(/\s+/g, '');
+  return String(room || '').toLowerCase().replace(/\s+/g, '').replace(/^ม\.?/, '').replace(/\./g, '');
 }
 
 // ชื่อ: ตัดคำนำหน้าและช่องว่างออก ให้ "นายสมชาย  ใจดี" กับ "สมชาย ใจดี" นับเป็นคนเดียวกัน
@@ -148,7 +157,7 @@ function doPost(e) {
       return json_({ ok: false, error: 'invalid' });
     }
 
-    // คนเดิม (ชั้น/ห้อง + ชื่อ เดิม) ส่งซ้ำ = แก้แถวเดิม ไม่นับเพิ่ม
+    // คนเดิม (ชั้นเรียน + ชื่อ เดิม) ส่งซ้ำ = แก้แถวเดิม ไม่นับเพิ่ม
     const key = normRoom_(room) + '#' + normName_(name);
     const votes = sh.votes;
     const last = votes.getLastRow();
