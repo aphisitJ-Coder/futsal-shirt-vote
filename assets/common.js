@@ -25,6 +25,13 @@
     { name: 'ปิติ รักเรียน', room: 'Engine 2', nick: 'ปิติ', screen: 'PITI R.', number: '22', shirt: 'XL', pants: 'XL', qty: 2 },
     { name: 'มานะ ใจดี', room: 'Deck4', nick: 'มานะ', screen: 'MANA J.', number: '11', shirt: 'XL', pants: 'XL', qty: 1 },
     { name: 'ชูใจ ใฝ่ดี', room: 'CS1', nick: 'ใจ', screen: 'CHUJAI', number: '15', shirt: 'S', pants: 'M', qty: 1 },
+    { name: 'วีระ กล้าหาญ', room: 'Deck4', nick: 'วี', screen: 'WEERA', number: '3', shirt: 'M', pants: 'M', qty: 1 },
+    { name: 'ดวงใจ แสนดี', room: 'LMB2', nick: 'ดวง', screen: 'DUANG', number: '8', shirt: 'S', pants: 'S', qty: 1 },
+    { name: 'อนันต์ มั่นคง', room: 'Engine 2', nick: 'นันต์', screen: 'ANAN M.', number: '5', shirt: 'XL', pants: 'XL', qty: 1 },
+    { name: 'กมล ใจเย็น', room: 'PCP3', nick: 'มล', screen: 'KAMOL', number: '9', shirt: 'L', pants: 'L', qty: 1 },
+    { name: 'สุดา รักษ์ดี', room: 'CS1', nick: 'ดา', screen: 'SUDA', number: '12', shirt: 'M', pants: 'L', qty: 1 },
+    { name: 'ประเสริฐ ทองดี', room: 'Deck4', nick: 'เสริฐ', screen: 'PRASERT', number: '14', shirt: 'L', pants: 'L', qty: 1 },
+    { name: 'นภา ฟ้าใส', room: 'PCP3', nick: 'ฟ้า', screen: 'NAPA', number: '21', shirt: 'S', pants: 'M', qty: 1 },
   ];
   const demoKey = r => r.room.toLowerCase().replace(/\s+/g, '') + '#' + r.name.replace(/\s+/g, '');
   const DEMO_SEED = [

@@ -22,7 +22,8 @@
     not_configured: 'ยังไม่ได้เชื่อมระบบ แจ้งครูผู้ดูแล',
   };
 
-  const state = { people: [], price: 0, open: true, filter: 'all', q: '', cur: null, slip: null, loadedAt: 0 };
+  const state = { people: [], price: 0, open: true, filter: 'all', q: '', page: 1, cur: null, slip: null, loadedAt: 0 };
+  const PAGE_SIZE = 5; // จำนวนชื่อต่อหน้า
 
   // ---------- หัวเว็บ ----------
   if (CFG.TITLE) { $('#title').textContent = CFG.TITLE; document.title = CFG.TITLE; }
@@ -117,7 +118,18 @@
       .filter(p => !q || norm(p.name + p.room + p.items.map(i => i.nick + i.screen).join('')).includes(q))
       .sort((a, b) => a.room.localeCompare(b.room, 'th', { numeric: true, sensitivity: 'base' }) || a.name.localeCompare(b.name, 'th'));
 
-    $('#list').innerHTML = list.map(p => {
+    // แบ่งหน้า: ค้นหา/กรองจากทุกคนก่อน แล้วค่อยตัดทีละ PAGE_SIZE
+    const total = list.length;
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    state.page = Math.min(Math.max(1, state.page), pages);
+    const start = (state.page - 1) * PAGE_SIZE;
+    const shown = list.slice(start, start + PAGE_SIZE);
+    $('#pager').hidden = total <= PAGE_SIZE;
+    $('#pg-info').textContent = total ? `หน้า ${state.page} / ${pages} · ${start + 1}–${start + shown.length} จาก ${total} คน` : '';
+    $('#pg-prev').disabled = state.page <= 1;
+    $('#pg-next').disabled = state.page >= pages;
+
+    $('#list').innerHTML = shown.map(p => {
       const st = STATUS[p.status] || STATUS.none;
       const money = p.amount ? ' · ' + baht(p.amount) + ' บาท' : '';
       return `<li><button class="person" data-id="${esc(p.id)}">
@@ -125,14 +137,29 @@
         <span class="badge ${st.cls}">${st.label}</span>
       </button></li>`;
     }).join('');
-    $('#empty').hidden = list.length > 0 || !state.loadedAt;
+    $('#empty').hidden = total > 0 || !state.loadedAt;
   }
 
-  $('#q').addEventListener('input', e => { state.q = e.target.value; renderList(); });
+  function goPage(n) {
+    state.page = n;
+    renderList();
+    // ปุ่มที่กดถูกปิด (หน้าแรก/หน้าสุดท้าย) → ย้ายโฟกัสไปอีกปุ่ม
+    const a = document.activeElement;
+    if (a && a.disabled) (a.id === 'pg-next' ? $('#pg-prev') : $('#pg-next')).focus();
+    // ถ้าเลื่อนจอลงมาจนหัวรายชื่อถูกแถบค้นหาบัง ให้เลื่อนกลับขึ้นไปที่ชื่อแรก
+    const top = $('#list').getBoundingClientRect().top;
+    const bar = $('.tools').getBoundingClientRect().bottom;
+    if (top < bar) window.scrollBy({ top: top - bar - 8, behavior: 'smooth' });
+  }
+  $('#pg-prev').addEventListener('click', () => goPage(state.page - 1));
+  $('#pg-next').addEventListener('click', () => goPage(state.page + 1));
+
+  $('#q').addEventListener('input', e => { state.q = e.target.value; state.page = 1; renderList(); });
   $('#filters').addEventListener('click', e => {
     const btn = e.target.closest('[data-filter]');
     if (!btn) return;
     state.filter = btn.dataset.filter;
+    state.page = 1;
     document.querySelectorAll('#filters .chip').forEach(c => c.classList.toggle('is-on', c === btn));
     renderList();
   });

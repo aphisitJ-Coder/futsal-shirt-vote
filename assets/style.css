@@ -138,7 +138,10 @@ main { padding: 18px 0 40px; }
   background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
   transition: border-color .12s, transform .12s;
 }
-.person:hover { border-color: #b8c2d1; transform: translateY(-1px); }
+@media (hover: hover) {
+  .person:hover { border-color: #b8c2d1; transform: translateY(-1px); }
+}
+.person:active { border-color: #b8c2d1; background: #f7f9fc; }
 .p-main { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
 .p-main b { font: 600 17px/1.35 var(--font-head); overflow-wrap: anywhere; }
 .p-main span { color: var(--muted); font-size: 14px; }
@@ -152,6 +155,12 @@ main { padding: 18px 0 40px; }
 .badge.st-partial { background: #ffe3c2; color: #7a3d00; }
 .empty { text-align: center; color: var(--muted); padding: 32px 0; }
 .foot { margin-top: 26px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* ---------- เปลี่ยนหน้า ---------- */
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 4px; }
+.pager .btn { padding: 10px 14px; font-size: 15px; min-width: 104px; }
+.pager .btn:disabled { opacity: .4; cursor: default; }
+.pg-info { flex: 1; text-align: center; font-size: 14px; color: var(--muted); }
 
 /* ---------- ปุ่ม ---------- */
 .btn {
@@ -252,14 +261,55 @@ main { padding: 18px 0 40px; }
 .tick { width: 64px; height: 64px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
 .tick svg { width: 38px; height: 38px; fill: #fff; }
 
-@media (max-width: 480px) {
-  .payinfo { grid-template-columns: 1fr; }
-  .qr { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .qr .qr-img { width: min(240px, 70vw); }
-  .qr figcaption { justify-items: center; }
-  .price { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 8px; }
-  .person { padding: 11px 12px; }
+/* ---------- แท็บเล็ต/คอม: รายชื่อ 2 คอลัมน์ ให้ 5 ชื่อ + ปุ่มเปลี่ยนหน้าอยู่ในจอเดียว ---------- */
+@media (min-width: 640px) {
+  .people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 601px) and (max-width: 959px) {
+  .qr { grid-template-columns: 150px 1fr; }
+}
+/* จอกว้าง (แท็บเล็ตแนวนอน/คอม): QR อยู่คอลัมน์ซ้าย รายชื่ออยู่ขวา */
+@media (min-width: 960px) {
+  .wrap { width: min(1100px, 100% - 48px); }
+  main.wrap { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  main.wrap > * { grid-column: 2; }
+  main.wrap > .payinfo {
+    grid-column: 1; grid-row: 1 / span 20; margin-top: 10px;
+    grid-template-columns: 1fr; gap: 12px;
+  }
+  .payinfo .price { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 8px; padding: 10px 14px; }
+  .payinfo .qr { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .payinfo .qr-img { width: 190px; }
+  .payinfo .qr figcaption { justify-items: center; }
+  .payinfo .qr h2 { font-size: 17px; }
+}
+
+/* ---------- มือถือ ---------- */
+@media (max-width: 600px) {
+  .hero { padding: 24px 0 20px; }
+  .steps { margin-top: 14px; gap: 6px; }
+  .steps li { font-size: 13px; padding: 5px 10px 5px 5px; }
+  .payinfo { grid-template-columns: 1fr; gap: 10px; }
+  .price { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 8px; padding: 10px 14px; }
+  /* QR แบบย่อ: รูปเล็กด้านซ้าย แตะรูปเพื่อดูเต็ม หรือกดบันทึกรูป */
+  .qr { grid-template-columns: 112px 1fr; gap: 12px; align-items: start; }
+  .qr figcaption { gap: 6px; }
+  .qr h2 { font-size: 16px; }
+  .qr p { font-size: 14px; }
+  .qr .hint { font-size: 13px; }
+  /* ตัวกรอง 2×2 ไม่ล้นบรรทัด */
+  .chips { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .chip { padding: 8px 10px; text-align: center; }
+  /* ปุ่มเปลี่ยนหน้าเต็มความกว้าง กดง่าย */
+  .pager { flex-wrap: wrap; }
+  .pg-info { order: -1; flex-basis: 100%; }
+  .pager .btn { flex: 1; min-height: 46px; }
+  .person { padding: 11px 12px; min-height: 60px; }
   .badge { font-size: 12px; padding: 6px 8px; }
+}
+@media (max-width: 360px) {
+  .qr { grid-template-columns: 96px 1fr; }
+  .d-qr { grid-template-columns: 90px 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

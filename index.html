@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=3">
 </head>
 <body>
   <header class="hero">
@@ -66,6 +66,11 @@
 
     <p id="loading" class="empty">กำลังโหลดรายชื่อ…</p>
     <ul id="list" class="people" aria-live="polite"></ul>
+    <nav id="pager" class="pager" aria-label="เปลี่ยนหน้ารายชื่อ" hidden>
+      <button id="pg-prev" class="btn ghost" type="button">‹ ก่อนหน้า</button>
+      <span id="pg-info" class="pg-info" aria-live="polite"></span>
+      <button id="pg-next" class="btn ghost" type="button">ถัดไป ›</button>
+    </nav>
     <p id="empty" class="empty" hidden>ไม่พบชื่อที่ค้นหา ถ้ายังไม่ได้สั่งเสื้อ หรือชื่อผิด แจ้งครูผู้ดูแล</p>
     <p class="foot">รายชื่อและรายการเสื้อมาจากใบสั่งเสื้อ ถ้าไซซ์หรือชื่อสกรีนผิด แจ้งครูก่อนโอน หรือพิมพ์บอกในช่องข้อความตอนแจ้งโอน</p>
   </main>
@@ -143,8 +148,8 @@
     </section>
   </div>
 
-  <script src="config.js"></script>
-  <script src="assets/common.js"></script>
-  <script src="assets/app.js"></script>
+  <script src="config.js?v=3"></script>
+  <script src="assets/common.js?v=3"></script>
+  <script src="assets/app.js?v=3"></script>
 </body>
 </html>
