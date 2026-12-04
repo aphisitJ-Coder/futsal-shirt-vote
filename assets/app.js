@@ -27,7 +27,13 @@
 
   // ---------- หัวเว็บ ----------
   if (CFG.TITLE) { $('#title').textContent = CFG.TITLE; document.title = CFG.TITLE; }
-  $('#subtitle').textContent = CFG.SUBTITLE || 'ค้นหาชื่อของคุณ ตรวจรายการเสื้อ แล้วโอนค่าเสื้อพร้อมแนบสลิป';
+  const SUB = CFG.SUBTITLE || 'ค้นหาชื่อของคุณ ตรวจรายการเสื้อ แล้วโอนค่าเสื้อพร้อมแนบสลิป';
+  $('#subtitle').textContent = SUB;
+  // ปิดรับแจ้งโอน → เปลี่ยนหัวเว็บเป็นโหมดดูสถานะอย่างเดียว
+  function headerMode() {
+    $('#subtitle').textContent = state.open ? SUB : 'ปิดรับแจ้งโอนแล้ว ค้นหาชื่อเพื่อดูสถานะการจ่ายค่าเสื้อของตัวเอง';
+    $('.steps').hidden = !state.open;
+  }
   if (CFG.NOTE) { $('#note').textContent = CFG.NOTE; $('#note').hidden = false; }
 
   // ---------- QR พร้อมเพย์ ----------
@@ -63,7 +69,8 @@
   function show(r) {
     state.people = r.people || [];
     state.price = Number(r.price) || 0;
-    state.open = r.open !== false;
+    state.open = r.open !== false && !CFG.CLOSED;
+    headerMode();
     $('#loading').hidden = true;
     renderInfo(r.payInfo);
     renderList();
@@ -113,7 +120,7 @@
       show(r);
       $('#updating').hidden = true;
       if (DEMO) setBanner('<b>โหมดทดลอง</b> ข้อมูลสมมติ เก็บไว้ในเครื่องนี้เท่านั้น', 'warn');
-      else if (!state.open) setBanner('<b>ปิดรับแจ้งโอนแล้ว</b> ยังดูสถานะของตัวเองได้', 'closed');
+      else if (!state.open) setBanner('<b>ปิดรับแจ้งโอนแล้ว</b> ยังดูสถานะของตัวเองได้ · ถ้าโอนแล้วแต่ยังไม่ได้ส่งสลิป ติดต่อครูผู้ดูแล', 'closed');
       else if (r.stale) setBanner('แสดงข้อมูลที่บันทึกไว้ล่าสุด รายการเสื้ออาจยังไม่อัปเดต', 'warn');
       else setBanner('');
     } catch (e) {
@@ -144,14 +151,15 @@
   function renderInfo(payInfo) {
     $('#payinfo').hidden = false;
     $('#price').textContent = state.price ? baht(state.price) : '–';
-    $('#qrBox').hidden = !QR;
+    // ปิดรับแจ้งโอน → ไม่แสดง QR (กันคนโอนแล้วส่งสลิปไม่ได้)
+    $('#qrBox').hidden = !QR || !state.open;
     if (QR) {
       $('#qrAmount').textContent = !QR_AMT ? 'ใส่ยอดตามจำนวนเสื้อที่สั่ง'
         : QR_AMT === state.price ? `QR นี้ตั้งยอดไว้ ${baht(QR_AMT)} บาท = เสื้อ 1 ตัว · สั่งกี่ตัว สแกนโอนกี่ครั้ง`
         : `QR นี้ตั้งยอดไว้ ${baht(QR_AMT)} บาท`;
     }
     const text = String(payInfo || '').trim();
-    $('#howto').hidden = Boolean(QR) && !text;
+    $('#howto').hidden = !state.open || (Boolean(QR) && !text);
     $('#payText').textContent = text || 'สอบถามช่องทางโอนจากครูผู้ดูแล';
   }
 
@@ -270,7 +278,7 @@
     $('#payForm').hidden = !canPay;
     $('#resend').hidden = !(state.open && p.status === 'wait');
     $('#resend').textContent = multi(p) ? 'ส่งสลิปใบถัดไป / ส่งใหม่' : 'ส่งสลิปใหม่';
-    $('#d-qr').hidden = !QR;
+    $('#d-qr').hidden = !QR || !state.open;
     if (QR) $('#d-qr-text').innerHTML = qrText(p);
   }
 
