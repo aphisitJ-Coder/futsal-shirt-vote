@@ -67,14 +67,25 @@
   }
 
   // ---------- เรียก Apps Script ----------
-  async function orders() {
+  // fetch ที่ยกเลิกเองเมื่อรอนานเกิน timeoutMs (บางครั้งระบบของ Google ค้างไม่ตอบเป็นนาที)
+  async function fetchJson(url, opts, timeoutMs) {
+    const ctl = timeoutMs ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0;
+    try {
+      const res = await fetch(url, Object.assign({}, opts, { signal: ctl ? ctl.signal : undefined }));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function orders(timeoutMs) {
     if (NOT_CONFIGURED) return { ok: false, error: 'not_configured' };
     if (DEMO) {
       return { ok: true, demo: true, open: true, price: DEMO_PRICE, payInfo: '', people: demoPeople() };
     }
-    const res = await fetch(API + (API.includes('?') ? '&' : '?') + 'action=orders&t=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.json();
+    return fetchJson(API + (API.includes('?') ? '&' : '?') + 'action=orders&t=' + Date.now(), { cache: 'no-store' }, timeoutMs);
   }
 
   // รายชื่อล่าสุดที่โหลดได้ เก็บไว้ในเครื่อง → เปิดเว็บครั้งต่อไปแสดงได้ทันที แล้วค่อยอัปเดต
@@ -106,15 +117,7 @@
     }
     // ส่งเป็น text/plain เพื่อไม่ให้เกิด CORS preflight (Apps Script ไม่รองรับ)
     // รอนานเกิน timeoutMs → ยกเลิก (หน้าเว็บจะเช็กเองว่าสลิปเข้าระบบแล้วหรือยัง)
-    const ctl = timeoutMs ? new AbortController() : null;
-    const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0;
-    try {
-      const res = await fetch(API, { method: 'POST', body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return await res.json();
-    } finally {
-      clearTimeout(timer);
-    }
+    return fetchJson(API, { method: 'POST', body: JSON.stringify(payload) }, timeoutMs);
   }
 
   window.SV = { CFG, DEMO, NOT_CONFIGURED, esc, baht, orders, pay, readCache, writeCache };

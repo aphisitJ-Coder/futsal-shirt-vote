@@ -73,14 +73,40 @@
     }
   }
 
+  // รอแต่ละครั้งกี่ ms ก่อนยกเลิกแล้วลองใหม่ (ปกติตอบใน 2–6 วินาที แต่บางครั้ง Google ค้างเป็นนาที)
+  const TRIES = [12000, 15000, 25000];
+  async function fetchOrders(onRetry) {
+    for (let i = 0; ; i++) {
+      try {
+        return await SV.orders(TRIES[i]);
+      } catch (e) {
+        if (i >= TRIES.length - 1) throw e;
+        if (onRetry) onRetry(i + 2);
+      }
+    }
+  }
+
+  const UPDATING = $('#updating').textContent;
+  const LOADING_HINT = $('#loading small') ? $('#loading small').textContent : '';
+  function slow(n) {
+    const t = `ระบบตอบช้า กำลังลองใหม่ (ครั้งที่ ${n})…`;
+    $('#updating').textContent = t;
+    if ($('#loading small')) $('#loading small').textContent = '(' + t + ')';
+  }
+
+  let loadSeq = 0;
   async function load() {
+    const seq = ++loadSeq; // โหลดซ้อนกัน → ใช้ผลของครั้งล่าสุดเท่านั้น
+    $('#updating').textContent = UPDATING;
+    if ($('#loading small')) $('#loading small').textContent = LOADING_HINT;
     // เปิดเว็บซ้ำ: แสดงรายชื่อจากครั้งก่อนทันที ระหว่างรอข้อมูลล่าสุดจากระบบ
     if (!state.people.length) {
       const cached = SV.readCache();
       if (cached) { show(cached); $('#updating').hidden = false; }
     }
     try {
-      const r = await SV.orders();
+      const r = await fetchOrders(slow);
+      if (seq !== loadSeq) return;
       if (!r.ok) throw r;
       SV.writeCache(r);
       state.loadedAt = Date.now();
@@ -91,6 +117,7 @@
       else if (r.stale) setBanner('แสดงข้อมูลที่บันทึกไว้ล่าสุด รายการเสื้ออาจยังไม่อัปเดต', 'warn');
       else setBanner('');
     } catch (e) {
+      if (seq !== loadSeq) return;
       $('#loading').hidden = true;
       $('#updating').hidden = true;
       const code = e && e.error;
@@ -106,7 +133,7 @@
   // ส่งแล้วไม่ได้คำตอบ (เน็ตหลุด/รอนาน) → ถามระบบว่าสลิปของคนนี้เข้าแล้วหรือยัง
   async function arrived(id, before) {
     try {
-      const r = await SV.orders();
+      const r = await fetchOrders();
       const f = r && r.ok && (r.people || []).find(x => x.id === id);
       return !!f && f.status === 'wait' && (before.status !== 'wait' || f.lastAt !== before.lastAt);
     } catch (e) {
