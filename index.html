@@ -6,10 +6,15 @@
   <title>ยืนยันการสั่งเสื้อทีมฟุตซอล</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0f1b2d">
+  <!-- เปิดการเชื่อมต่อกับระบบหลังบ้านไว้ก่อน ให้รายชื่อมาเร็วขึ้น -->
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/style.css?v=3">
+  <!-- ฟอนต์โหลดทีหลัง ไม่ให้หน้าเว็บค้างรอ -->
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="assets/style.css?v=4">
 </head>
 <body>
   <header class="hero">
@@ -40,6 +45,7 @@
         <figcaption>
           <h2>สแกน QR พร้อมเพย์</h2>
           <p><b id="qrAmount"></b></p>
+          <p class="must">โอนแล้ว <b>ต้องกดชื่อตัวเองด้านล่าง แล้วแนบสลิปในเว็บนี้</b> ครูถึงจะรู้ว่าใครโอน</p>
           <p class="hint">ใช้มือถือเครื่องเดียวกับแอปธนาคาร? กดค้างที่รูปแล้วเลือกบันทึกรูป (หรือกดปุ่มด้านล่าง) จากนั้นเปิดแอปธนาคาร เลือก <b>สแกน</b> แล้วเลือกรูปจากแกลเลอรี</p>
           <a class="btn ghost" data-qr-link download="futsal-shirt-qr.jpg">บันทึกรูป QR</a>
         </figcaption>
@@ -64,7 +70,8 @@
       </div>
     </div>
 
-    <p id="loading" class="empty">กำลังโหลดรายชื่อ…</p>
+    <p id="loading" class="empty">กำลังโหลดรายชื่อ… <small>(ครั้งแรกอาจใช้เวลา 3–5 วินาที)</small></p>
+    <p id="updating" class="updating" hidden>กำลังอัปเดตสถานะล่าสุด…</p>
     <ul id="list" class="people" aria-live="polite"></ul>
     <nav id="pager" class="pager" aria-label="เปลี่ยนหน้ารายชื่อ" hidden>
       <button id="pg-prev" class="btn ghost" type="button">‹ ก่อนหน้า</button>
@@ -148,8 +155,8 @@
     </section>
   </div>
 
-  <script src="config.js?v=3"></script>
-  <script src="assets/common.js?v=3"></script>
-  <script src="assets/app.js?v=3"></script>
+  <script src="config.js?v=4"></script>
+  <script src="assets/common.js?v=4"></script>
+  <script src="assets/app.js?v=4"></script>
 </body>
 </html>

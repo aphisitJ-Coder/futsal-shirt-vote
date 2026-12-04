@@ -77,7 +77,22 @@
     return res.json();
   }
 
-  async function pay(payload) {
+  // รายชื่อล่าสุดที่โหลดได้ เก็บไว้ในเครื่อง → เปิดเว็บครั้งต่อไปแสดงได้ทันที แล้วค่อยอัปเดต
+  const LS_CACHE = 'shirtPay.cache.v1';
+  function readCache() {
+    if (DEMO) return null;
+    try {
+      const c = JSON.parse(localStorage.getItem(LS_CACHE));
+      if (c && c.api === API && c.data && c.data.ok && Date.now() - c.at < 7 * 864e5) return c.data;
+    } catch (e) { /* ไม่มี หรือเสีย */ }
+    return null;
+  }
+  function writeCache(data) {
+    if (DEMO) return;
+    try { localStorage.setItem(LS_CACHE, JSON.stringify({ api: API, at: Date.now(), data })); } catch (e) { /* เต็ม/ปิดไว้ ก็ไม่เป็นไร */ }
+  }
+
+  async function pay(payload, timeoutMs) {
     if (NOT_CONFIGURED) return { ok: false, error: 'not_configured' };
     if (DEMO) {
       await new Promise(r => setTimeout(r, 600));
@@ -90,10 +105,17 @@
       return { ok: true, demo: true };
     }
     // ส่งเป็น text/plain เพื่อไม่ให้เกิด CORS preflight (Apps Script ไม่รองรับ)
-    const res = await fetch(API, { method: 'POST', body: JSON.stringify(payload) });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.json();
+    // รอนานเกิน timeoutMs → ยกเลิก (หน้าเว็บจะเช็กเองว่าสลิปเข้าระบบแล้วหรือยัง)
+    const ctl = timeoutMs ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0;
+    try {
+      const res = await fetch(API, { method: 'POST', body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  window.SV = { CFG, DEMO, NOT_CONFIGURED, esc, baht, orders, pay };
+  window.SV = { CFG, DEMO, NOT_CONFIGURED, esc, baht, orders, pay, readCache, writeCache };
 })();

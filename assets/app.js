@@ -60,33 +60,57 @@
   }
 
   // ---------- โหลดรายชื่อ ----------
+  function show(r) {
+    state.people = r.people || [];
+    state.price = Number(r.price) || 0;
+    state.open = r.open !== false;
+    $('#loading').hidden = true;
+    renderInfo(r.payInfo);
+    renderList();
+    if (state.cur) {
+      const fresh = state.people.find(p => p.id === state.cur.id);
+      if (fresh && !$('#detail').hidden && $('#d-done').hidden && !busy) { state.cur = fresh; renderStatus(); }
+    }
+  }
+
   async function load() {
+    // เปิดเว็บซ้ำ: แสดงรายชื่อจากครั้งก่อนทันที ระหว่างรอข้อมูลล่าสุดจากระบบ
+    if (!state.people.length) {
+      const cached = SV.readCache();
+      if (cached) { show(cached); $('#updating').hidden = false; }
+    }
     try {
       const r = await SV.orders();
       if (!r.ok) throw r;
-      state.people = r.people || [];
-      state.price = Number(r.price) || 0;
-      state.open = r.open !== false;
+      SV.writeCache(r);
       state.loadedAt = Date.now();
-      $('#loading').hidden = true;
-      renderInfo(r.payInfo);
-      renderList();
+      show(r);
+      $('#updating').hidden = true;
       if (DEMO) setBanner('<b>โหมดทดลอง</b> ข้อมูลสมมติ เก็บไว้ในเครื่องนี้เท่านั้น', 'warn');
       else if (!state.open) setBanner('<b>ปิดรับแจ้งโอนแล้ว</b> ยังดูสถานะของตัวเองได้', 'closed');
       else if (r.stale) setBanner('แสดงข้อมูลที่บันทึกไว้ล่าสุด รายการเสื้ออาจยังไม่อัปเดต', 'warn');
       else setBanner('');
-      if (state.cur) {
-        const fresh = state.people.find(p => p.id === state.cur.id);
-        if (fresh && !$('#detail').hidden && $('#d-done').hidden && !busy) { state.cur = fresh; renderStatus(); }
-      }
     } catch (e) {
       $('#loading').hidden = true;
+      $('#updating').hidden = true;
       const code = e && e.error;
+      const had = state.people.length > 0;
       if (code === 'not_configured' || NOT_CONFIGURED) setBanner('<b>ยังไม่ได้เชื่อมระบบ</b> ตอนนี้แจ้งโอนไม่ได้ กรุณาแจ้งครู', 'closed');
       else if (code === 'no_source') setBanner('ครูยังไม่ได้ตั้งค่าใบสั่งเสื้อ ลองใหม่ภายหลัง', 'closed');
-      else setBanner('โหลดรายชื่อไม่สำเร็จ <button class="linkbtn" id="retry">ลองใหม่</button>', 'closed');
+      else setBanner((had ? 'อัปเดตสถานะล่าสุดไม่สำเร็จ (แสดงข้อมูลที่บันทึกไว้) ' : 'โหลดรายชื่อไม่สำเร็จ ') + '<button class="linkbtn" id="retry">ลองใหม่</button>', had ? 'warn' : 'closed');
       const retry = $('#retry');
-      if (retry) retry.onclick = () => { setBanner(''); $('#loading').hidden = false; load(); };
+      if (retry) retry.onclick = () => { setBanner(''); $(state.people.length ? '#updating' : '#loading').hidden = false; load(); };
+    }
+  }
+
+  // ส่งแล้วไม่ได้คำตอบ (เน็ตหลุด/รอนาน) → ถามระบบว่าสลิปของคนนี้เข้าแล้วหรือยัง
+  async function arrived(id, before) {
+    try {
+      const r = await SV.orders();
+      const f = r && r.ok && (r.people || []).find(x => x.id === id);
+      return !!f && f.status === 'wait' && (before.status !== 'wait' || f.lastAt !== before.lastAt);
+    } catch (e) {
+      return false;
     }
   }
 
@@ -137,7 +161,7 @@
         <span class="badge ${st.cls}">${st.label}</span>
       </button></li>`;
     }).join('');
-    $('#empty').hidden = total > 0 || !state.loadedAt;
+    $('#empty').hidden = total > 0 || (!state.loadedAt && !state.people.length);
   }
 
   function goPage(n) {
@@ -335,10 +359,19 @@
     showMsg('');
     const btn = $('#f-submit');
     btn.disabled = true;
-    btn.textContent = 'กำลังส่ง…';
+    btn.textContent = 'กำลังส่ง… อย่าปิดหน้านี้';
+    const before = { status: p.status, lastAt: p.lastAt };
     try {
       const img = await shrink(state.slip);
-      const r = await SV.pay({ id: p.id, amount, paidAt: f.paidAt.value, message: f.message.value.trim(), slip: img.data, slipType: img.type });
+      const payload = { id: p.id, amount, paidAt: f.paidAt.value, message: f.message.value.trim(), slip: img.data, slipType: img.type };
+      let r;
+      try {
+        r = await SV.pay(payload, 45000);
+      } catch (netErr) {
+        btn.textContent = 'กำลังตรวจว่าส่งถึงแล้วหรือยัง…';
+        if (await arrived(p.id, before)) r = { ok: true };
+        else throw netErr;
+      }
       if (!r.ok) throw new Error(r.error || 'error');
       // ยังโอนไม่ครบ (นับเฉพาะตอนที่ไม่มีสลิปอื่นรอตรวจอยู่ก่อน)
       const left = p.status === 'wait' ? 0 : Math.round((due(p) - amount) * 100) / 100;
@@ -352,7 +385,8 @@
       load();
     } catch (err) {
       const code = err && err.message;
-      showMsg(ERR[code] || (code && !/^HTTP|Failed to fetch|NetworkError|Load failed/i.test(code) ? code : 'ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'));
+      const net = !code || (err && err.name === 'AbortError') || /^HTTP|Failed to fetch|NetworkError|Load failed|abort/i.test(code);
+      showMsg(ERR[code] || (net ? 'ส่งไม่สำเร็จ สลิปยังไม่เข้าระบบ ตรวจอินเทอร์เน็ตแล้วกดส่งใหม่ (ไม่ต้องโอนเงินซ้ำ)' : code));
       btn.disabled = false;
       btn.textContent = 'ส่งแจ้งโอน';
     } finally {

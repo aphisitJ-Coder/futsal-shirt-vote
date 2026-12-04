@@ -107,6 +107,11 @@ main { padding: 18px 0 40px; }
   padding: 10px; border-radius: 12px; background: #f6f8fb; border: 1px solid var(--line);
 }
 .d-qr p { margin: 0 0 8px; font-size: 15px; }
+.qr .must { padding: 6px 10px; border-radius: 8px; background: var(--warn); color: var(--warn-ink); font-size: 14px; }
+.updating { margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
+.updating::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+#loading small { display: block; margin-top: 4px; font-size: 13px; }
 
 /* ---------- ค้นหา + กรอง ---------- */
 .tools {

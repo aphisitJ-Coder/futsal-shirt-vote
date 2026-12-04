@@ -84,17 +84,25 @@ function syncNow_(sh, st) {
   const rows = readSource_(st);
   if (!rows.length) throw new Error('ไม่พบรายการในชีตใบสั่งเสื้อ');
   syncCopy_(sh.orders, rows, true);
-  CacheService.getScriptCache().remove(cacheKey_(st));
+  CacheService.getScriptCache().removeAll([cacheKey_(st), RESP_KEY]);
   return 'ดึงรายการสั่งได้ ' + rows.length + ' แถว (' + groupPeople_(rows, st.price).length + ' คน)';
 }
 
 // ===================== เว็บเรียก =====================
 
+// คำตอบของ GET เก็บไว้ชั่วคราว → คนเปิดเว็บพร้อมกันหลายคนไม่ต้องอ่านชีตใหม่ทุกครั้ง (เร็วขึ้น)
+// มีคนแจ้งโอนสำเร็จ หรือกด syncOrders → ล้างทันที / ครูเปลี่ยนสถานะในชีต → เห็นบนเว็บภายใน RESP_TTL วินาที
+const RESP_KEY = 'resp1';
+const RESP_TTL = 30;
+
 /** GET → รายชื่อ รายการเสื้อ ยอดเงิน และสถานะการโอนของแต่ละคน */
 function doGet(e) {
   try {
+    const cache = CacheService.getScriptCache();
+    const hit = cache.get(RESP_KEY);
+    if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
     const ctx = load_(true);
-    return json_({
+    const body = JSON.stringify({
       ok: true, open: ctx.st.open, price: ctx.st.price, payInfo: ctx.st.payInfo, stale: ctx.stale,
       people: ctx.people.map(function (p) {
         return {
@@ -103,9 +111,18 @@ function doGet(e) {
         };
       }),
     });
+    // ข้อมูลสำรอง (อ่านใบสั่งไม่ได้) ไม่เก็บ จะได้ลองอ่านใบสั่งใหม่ทุกครั้ง
+    if (!ctx.stale) { try { cache.put(RESP_KEY, body, RESP_TTL); } catch (err) { /* ใหญ่เกิน cache */ } }
+    return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return json_({ ok: false, error: errMsg_(err) });
   }
+}
+
+// บันทึกผลการแจ้งโอนแต่ละครั้งไว้ดูในหน้า "การดำเนินการ" (Executions) ของ Apps Script (ไม่บันทึกรูปสลิป)
+function payFail_(code, id) {
+  console.log('แจ้งโอนไม่สำเร็จ: ' + code + (id ? ' | ' + id : ''));
+  return json_({ ok: false, error: code });
 }
 
 /** POST (JSON แบบ text/plain) → แจ้งโอนพร้อมสลิป */
@@ -114,30 +131,31 @@ function doPost(e) {
   try {
     lock.waitLock(25000);
   } catch (err) {
-    return json_({ ok: false, error: 'busy' });
+    return payFail_('busy', '');
   }
+  let id = '';
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    id = String(d.id || '');
     const ctx = load_(false);
-    if (!ctx.st.open) return json_({ ok: false, error: 'closed' });
+    if (!ctx.st.open) return payFail_('closed', id);
 
-    const id = String(d.id || '');
     const p = ctx.people.filter(function (x) { return x.id === id; })[0];
-    if (!p) return json_({ ok: false, error: 'not_found' });
-    if (p.status === 'ok') return json_({ ok: false, error: 'already_ok' });
+    if (!p) return payFail_('not_found', id);
+    if (p.status === 'ok') return payFail_('already_ok', id);
 
     const amount = Math.round(Number(d.amount) * 100) / 100;
-    if (!(amount > 0 && amount <= 100000)) return json_({ ok: false, error: 'bad_amount' });
+    if (!(amount > 0 && amount <= 100000)) return payFail_('bad_amount', id);
     const paidAt = paidAtText_(d.paidAt);
-    if (!paidAt) return json_({ ok: false, error: 'bad_time' });
+    if (!paidAt) return payFail_('bad_time', id);
 
     const type = String(d.slipType || '');
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' }[type];
-    if (!d.slip || !ext) return json_({ ok: false, error: 'no_slip' });
+    if (!d.slip || !ext) return payFail_('no_slip', id);
     let bytes;
-    try { bytes = Utilities.base64Decode(String(d.slip)); } catch (err) { return json_({ ok: false, error: 'no_slip' }); }
-    if (bytes.length < 500) return json_({ ok: false, error: 'no_slip' });
-    if (bytes.length > 8 * 1024 * 1024) return json_({ ok: false, error: 'slip_too_big' });
+    try { bytes = Utilities.base64Decode(String(d.slip)); } catch (err) { return payFail_('no_slip', id); }
+    if (bytes.length < 500) return payFail_('no_slip', id);
+    if (bytes.length > 8 * 1024 * 1024) return payFail_('slip_too_big', id);
 
     const tz = Session.getScriptTimeZone();
     const fname = (Utilities.formatDate(new Date(), tz, 'yyyyMMdd-HHmmss') + '_' + p.room + '_' + p.name)
@@ -148,9 +166,12 @@ function doPost(e) {
     pay.appendRow([new Date(), clean_(p.name, 80), clean_(p.room, 30), p.qty, p.amount, amount, paidAt,
       file.getUrl(), ST_WAIT, '', clean_(d.message, 300), clean_(p.id, 120)]);
     pay.getRange(pay.getLastRow(), 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+    SpreadsheetApp.flush();
+    CacheService.getScriptCache().remove(RESP_KEY);
+    console.log('แจ้งโอนสำเร็จ: ' + id + ' | ' + amount + ' บาท | แถว ' + pay.getLastRow());
     return json_({ ok: true });
   } catch (err) {
-    return json_({ ok: false, error: errMsg_(err) });
+    return payFail_(errMsg_(err), id);
   } finally {
     lock.releaseLock();
   }
